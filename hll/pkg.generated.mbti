@@ -1,0 +1,31 @@
+// Generated file, DON'T EDIT IT
+package "joker530-y/moon-sketch/hll"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror HllError {
+  InvalidPrecision(Int32)
+}
+
+// Types and methods
+type HyperLogLog
+pub fn HyperLogLog::add_bytes(Self, Bytes) -> Unit
+pub fn HyperLogLog::add_string(Self, String) -> Unit
+pub fn HyperLogLog::add_u64(Self, UInt64) -> Unit
+pub fn HyperLogLog::clear(Self) -> Unit
+pub fn HyperLogLog::count(Self) -> Double
+pub fn HyperLogLog::memory_bytes(Self) -> Int32
+pub fn HyperLogLog::new(Int32) -> Self raise HllError
+pub fn HyperLogLog::precision(Self) -> Int32
+pub fn HyperLogLog::register_count(Self) -> Int32
+pub fn HyperLogLog::relative_error(Self) -> Double
+
+// Type aliases
+
+// Traits
