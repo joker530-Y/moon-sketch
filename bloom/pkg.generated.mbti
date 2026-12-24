@@ -1,0 +1,37 @@
+// Generated file, DON'T EDIT IT
+package "joker530-y/moon-sketch/bloom"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn optimal_bit_count(Int32, Double) -> Int32
+
+pub fn optimal_hash_count(Int32, Int32) -> Int32
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror BloomError {
+  InvalidParameter(String)
+}
+
+// Types and methods
+type BloomFilter
+pub fn BloomFilter::add_bytes(Self, Bytes) -> Unit
+pub fn BloomFilter::add_string(Self, String) -> Unit
+pub fn BloomFilter::bit_count(Self) -> Int32
+pub fn BloomFilter::clear(Self) -> Unit
+pub fn BloomFilter::contains_bytes(Self, Bytes) -> Bool
+pub fn BloomFilter::contains_string(Self, String) -> Bool
+pub fn BloomFilter::estimated_count(Self) -> Double
+pub fn BloomFilter::estimated_fp_rate(Self) -> Double
+pub fn BloomFilter::hash_count(Self) -> Int32
+pub fn BloomFilter::memory_bytes(Self) -> Int32
+pub fn BloomFilter::new(Int32, Double) -> Self raise BloomError
+pub fn BloomFilter::set_bits(Self) -> Int32
+pub fn BloomFilter::with_params(Int32, Int32) -> Self raise BloomError
+
+// Type aliases
+
+// Traits
