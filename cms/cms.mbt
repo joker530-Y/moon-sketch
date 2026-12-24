@@ -1,0 +1,185 @@
+///|
+/// Errors raised by `CountMinSketch` operations.
+#derive(Eq, Debug)
+pub suberror CmsError {
+  InvalidParameter(String)
+}
+
+///|
+/// Count-Min Sketch frequency estimator supporting standard updates and
+/// conservative updates (reducing overestimation bias on skewed streams).
+struct CountMinSketch {
+  width : Int32
+  depth : Int32
+  table : FixedArray[UInt64]
+  mut total : UInt64
+}
+
+///|
+let euler_e : Double = 2.718281828459045
+
+///|
+/// Creates a `CountMinSketch` with explicit table dimensions `width` × `depth`.
+pub fn CountMinSketch::new(
+  width : Int32,
+  depth : Int32,
+) -> CountMinSketch raise CmsError {
+  if width <= 0 || depth <= 0 {
+    raise InvalidParameter("width and depth must be > 0")
+  }
+  { width, depth, table: FixedArray::make(width * depth, 0UL), total: 0UL, }
+}
+
+///|
+/// Creates a `CountMinSketch` sized from theoretical error bounds:
+/// `width = ceil(e / epsilon)`, `depth = ceil(ln(1 / delta))`.
+pub fn CountMinSketch::with_error_bounds(
+  epsilon : Double,
+  delta : Double,
+) -> CountMinSketch raise CmsError {
+  if epsilon <= 0.0 || epsilon >= 1.0 {
+    raise InvalidParameter("epsilon must be strictly between 0 and 1")
+  }
+  if delta <= 0.0 || delta >= 1.0 {
+    raise InvalidParameter("delta must be strictly between 0 and 1")
+  }
+  let w = @double.ceil(euler_e / epsilon).to_int()
+  let d = @double.ceil(@math.ln(1.0 / delta)).to_int()
+  CountMinSketch::new(if w < 1 { 1 } else { w }, if d < 1 { 1 } else { d })
+}
+
+///|
+fn CountMinSketch::column_index(
+  self : CountMinSketch,
+  row : Int32,
+  h1 : UInt64,
+  h2 : UInt64,
+) -> Int32 {
+  let w = self.width.to_uint64()
+  ((h1 + row.to_uint64() * h2) % w).to_int()
+}
+
+///|
+/// Adds `count` occurrences of `data` using standard Count-Min updates.
+pub fn CountMinSketch::add_bytes(
+  self : CountMinSketch,
+  data : Bytes,
+  count~ : UInt64 = 1UL,
+) -> Unit {
+  let (h1, h2) = @hash.hash_pair(data)
+  for r = 0; r < self.depth; r = r + 1 {
+    let col = self.column_index(r, h1, h2)
+    let pos = r * self.width + col
+    self.table[pos] = self.table[pos] + count
+  }
+  self.total += count
+}
+
+///|
+/// Adds `count` occurrences of UTF-8 string `s` using standard updates.
+pub fn CountMinSketch::add_string(
+  self : CountMinSketch,
+  s : String,
+  count~ : UInt64 = 1UL,
+) -> Unit {
+  self.add_bytes(@hash.encode_string(s), count~)
+}
+
+///|
+/// Adds `count` occurrences of `data` using Conservative Update:
+/// only raises counters below `min_row_count + count`, lowering overestimation.
+pub fn CountMinSketch::add_conservative_bytes(
+  self : CountMinSketch,
+  data : Bytes,
+  count~ : UInt64 = 1UL,
+) -> Unit {
+  let (h1, h2) = @hash.hash_pair(data)
+  let mut min_val = 0xffffffffffffffffUL
+  for r = 0; r < self.depth; r = r + 1 {
+    let col = self.column_index(r, h1, h2)
+    let v = self.table[r * self.width + col]
+    if v < min_val {
+      min_val = v
+    }
+  }
+  let target = min_val + count
+  for r = 0; r < self.depth; r = r + 1 {
+    let col = self.column_index(r, h1, h2)
+    let pos = r * self.width + col
+    if self.table[pos] < target {
+      self.table[pos] = target
+    }
+  }
+  self.total += count
+}
+
+///|
+/// Adds `count` occurrences of UTF-8 string `s` using Conservative Update.
+pub fn CountMinSketch::add_conservative_string(
+  self : CountMinSketch,
+  s : String,
+  count~ : UInt64 = 1UL,
+) -> Unit {
+  self.add_conservative_bytes(@hash.encode_string(s), count~)
+}
+
+///|
+/// Returns the estimated frequency of `data` (never underestimates).
+pub fn CountMinSketch::estimate_bytes(
+  self : CountMinSketch,
+  data : Bytes,
+) -> UInt64 {
+  let (h1, h2) = @hash.hash_pair(data)
+  let mut min_val = 0xffffffffffffffffUL
+  for r = 0; r < self.depth; r = r + 1 {
+    let col = self.column_index(r, h1, h2)
+    let v = self.table[r * self.width + col]
+    if v < min_val {
+      min_val = v
+    }
+  }
+  min_val
+}
+
+///|
+/// Returns the estimated frequency of UTF-8 string `s` (never underestimates).
+pub fn CountMinSketch::estimate_string(
+  self : CountMinSketch,
+  s : String,
+) -> UInt64 {
+  self.estimate_bytes(@hash.encode_string(s))
+}
+
+///|
+/// Total count accumulated across all updates.
+pub fn CountMinSketch::total_count(self : CountMinSketch) -> UInt64 {
+  self.total
+}
+
+///|
+/// Number of counter columns per row.
+pub fn CountMinSketch::width(self : CountMinSketch) -> Int32 {
+  self.width
+}
+
+///|
+/// Number of independent hash rows.
+pub fn CountMinSketch::depth(self : CountMinSketch) -> Int32 {
+  self.depth
+}
+
+///|
+/// Clears all counters and resets total count to zero.
+pub fn CountMinSketch::clear(self : CountMinSketch) -> Unit {
+  let len = self.table.length()
+  for i = 0; i < len; i = i + 1 {
+    self.table[i] = 0UL
+  }
+  self.total = 0UL
+}
+
+///|
+/// Raw counter-table byte size (`width * depth * 8`).
+pub fn CountMinSketch::memory_bytes(self : CountMinSketch) -> Int32 {
+  self.table.length() * 8
+}

@@ -1,0 +1,34 @@
+// Generated file, DON'T EDIT IT
+package "joker530-y/moon-sketch/cms"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror CmsError {
+  InvalidParameter(String)
+}
+
+// Types and methods
+type CountMinSketch
+pub fn CountMinSketch::add_bytes(Self, Bytes, count? : UInt64) -> Unit
+pub fn CountMinSketch::add_conservative_bytes(Self, Bytes, count? : UInt64) -> Unit
+pub fn CountMinSketch::add_conservative_string(Self, String, count? : UInt64) -> Unit
+pub fn CountMinSketch::add_string(Self, String, count? : UInt64) -> Unit
+pub fn CountMinSketch::clear(Self) -> Unit
+pub fn CountMinSketch::depth(Self) -> Int32
+pub fn CountMinSketch::estimate_bytes(Self, Bytes) -> UInt64
+pub fn CountMinSketch::estimate_string(Self, String) -> UInt64
+pub fn CountMinSketch::memory_bytes(Self) -> Int32
+pub fn CountMinSketch::new(Int32, Int32) -> Self raise CmsError
+pub fn CountMinSketch::total_count(Self) -> UInt64
+pub fn CountMinSketch::width(Self) -> Int32
+pub fn CountMinSketch::with_error_bounds(Double, Double) -> Self raise CmsError
+
+// Type aliases
+
+// Traits
