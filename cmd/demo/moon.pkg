@@ -1,0 +1,9 @@
+import {
+  "joker530-y/moon-sketch/bloom",
+  "joker530-y/moon-sketch/cms",
+  "joker530-y/moon-sketch/cuckoo",
+  "joker530-y/moon-sketch/hll",
+  "moonbitlang/core/hashset",
+}
+
+pkgtype(kind: "executable")
