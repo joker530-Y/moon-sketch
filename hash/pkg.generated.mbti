@@ -1,0 +1,54 @@
+// Generated file, DON'T EDIT IT
+package "joker530-y/moon-sketch/hash"
+
+import {
+  "moonbitlang/core/buffer",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn check_header(Bytes, String, Int32) -> Int32 raise CodecError
+
+pub fn encode_string(String) -> Bytes
+
+pub fn fnv1a64(Bytes) -> UInt64
+
+pub fn hash_bytes(Bytes, seed? : UInt64) -> UInt64
+
+pub fn hash_pair(Bytes) -> (UInt64, UInt64)
+
+pub fn hash_pair_string(String) -> (UInt64, UInt64)
+
+pub fn hash_string(String, seed? : UInt64) -> UInt64
+
+pub fn hash_u64(UInt64, seed? : UInt64) -> UInt64
+
+pub fn read_f64_le(Bytes, Int32) -> Double raise CodecError
+
+pub fn read_u32_le(Bytes, Int32) -> UInt32 raise CodecError
+
+pub fn read_u64_le(Bytes, Int32) -> UInt64 raise CodecError
+
+pub fn splitmix64(UInt64) -> UInt64
+
+pub fn write_f64_le(@buffer.Buffer, Double) -> Unit
+
+pub fn write_header(@buffer.Buffer, String, Int32) -> Unit
+
+pub fn write_u32_le(@buffer.Buffer, UInt32) -> Unit
+
+pub fn write_u64_le(@buffer.Buffer, UInt64) -> Unit
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror CodecError {
+  UnexpectedEof(offset~ : Int32, needed~ : Int32, total~ : Int32)
+  InvalidHeader(expected~ : String)
+  UnsupportedVersion(found~ : Int32, supported~ : Int32)
+}
+
+// Types and methods
+
+// Type aliases
+
+// Traits
