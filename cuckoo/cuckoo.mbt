@@ -9,6 +9,7 @@ const MAX_KICKS : Int32 = 500
 #derive(Eq, Debug)
 pub suberror CuckooError {
   InvalidParameter(String)
+  SerializationError(String)
 }
 
 ///|
@@ -124,16 +125,23 @@ pub fn CuckooFilter::insert_bytes(self : CuckooFilter, data : Bytes) -> Bool {
   }
   let mut idx = if self.next_rand_bit() { i1 } else { i2 }
   let mut cur_fp = fp
+  let history : Array[(Int32, UInt16)] = []
   for _n = 0; _n < MAX_KICKS; _n = _n + 1 {
     let slot = self.next_rand_slot()
     let pos = idx * BUCKET_SIZE + slot
     let evicted = self.buckets[pos]
+    history.push((pos, evicted))
     self.buckets[pos] = cur_fp
     cur_fp = evicted
     idx = alt_index(idx, cur_fp, self.num_buckets)
     if self.try_insert_bucket(idx, cur_fp) {
       return true
     }
+  }
+  // Roll back relocations so previously inserted fingerprints are never lost.
+  for j = history.length() - 1; j >= 0; j = j - 1 {
+    let (pos, prev_fp) = history[j]
+    self.buckets[pos] = prev_fp
   }
   false
 }

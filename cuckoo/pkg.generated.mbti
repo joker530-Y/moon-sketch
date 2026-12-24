@@ -11,6 +11,7 @@ import {
 #derive(Eq, @debug.Debug)
 pub suberror CuckooError {
   InvalidParameter(String)
+  SerializationError(String)
 }
 
 // Types and methods
@@ -18,12 +19,16 @@ type CuckooFilter
 pub fn CuckooFilter::capacity(Self) -> Int32
 pub fn CuckooFilter::contains_bytes(Self, Bytes) -> Bool
 pub fn CuckooFilter::contains_string(Self, String) -> Bool
+pub fn CuckooFilter::delete_bytes(Self, Bytes) -> Bool
+pub fn CuckooFilter::delete_string(Self, String) -> Bool
+pub fn CuckooFilter::from_bytes(Bytes) -> Self raise CuckooError
 pub fn CuckooFilter::insert_bytes(Self, Bytes) -> Bool
 pub fn CuckooFilter::insert_string(Self, String) -> Bool
 pub fn CuckooFilter::len(Self) -> Int32
 pub fn CuckooFilter::load_factor(Self) -> Double
 pub fn CuckooFilter::memory_bytes(Self) -> Int32
 pub fn CuckooFilter::new(Int32) -> Self raise CuckooError
+pub fn CuckooFilter::to_bytes(Self) -> Bytes
 
 // Type aliases
 

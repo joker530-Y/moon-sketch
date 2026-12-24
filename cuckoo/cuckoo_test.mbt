@@ -9,6 +9,7 @@ test "new validates capacity and rounds buckets to power of two" {
     false
   } catch {
     @cuckoo.InvalidParameter(_) => true
+    _ => false
   }
   assert_true(bad)
 }

@@ -1,3 +1,4 @@
 import {
   "joker530-y/moon-sketch/hash",
+  "moonbitlang/core/buffer",
 }
