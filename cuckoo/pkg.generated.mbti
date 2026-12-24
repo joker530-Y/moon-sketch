@@ -1,0 +1,30 @@
+// Generated file, DON'T EDIT IT
+package "joker530-y/moon-sketch/cuckoo"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror CuckooError {
+  InvalidParameter(String)
+}
+
+// Types and methods
+type CuckooFilter
+pub fn CuckooFilter::capacity(Self) -> Int32
+pub fn CuckooFilter::contains_bytes(Self, Bytes) -> Bool
+pub fn CuckooFilter::contains_string(Self, String) -> Bool
+pub fn CuckooFilter::insert_bytes(Self, Bytes) -> Bool
+pub fn CuckooFilter::insert_string(Self, String) -> Bool
+pub fn CuckooFilter::len(Self) -> Int32
+pub fn CuckooFilter::load_factor(Self) -> Double
+pub fn CuckooFilter::memory_bytes(Self) -> Int32
+pub fn CuckooFilter::new(Int32) -> Self raise CuckooError
+
+// Type aliases
+
+// Traits
