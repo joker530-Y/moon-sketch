@@ -1,5 +1,7 @@
 # moon-sketch
 
+[![CI](https://github.com/joker530-Y/moon-sketch/actions/workflows/ci.yml/badge.svg)](https://github.com/joker530-Y/moon-sketch/actions/workflows/ci.yml)
+
 **纯 MoonBit 概率数据结构与流式统计算法库**  
 *Pure MoonBit Probabilistic Data Structures & Streaming Analytics Library*
 
