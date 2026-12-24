@@ -11,6 +11,7 @@ test "precision validation and empty estimate" {
     false
   } catch {
     @hll.InvalidPrecision(_) => true
+    _ => false
   }
   assert_true(low)
   let high = try {
@@ -18,6 +19,7 @@ test "precision validation and empty estimate" {
     false
   } catch {
     @hll.InvalidPrecision(_) => true
+    _ => false
   }
   assert_true(high)
 }

@@ -3,6 +3,8 @@
 #derive(Eq, Debug)
 pub suberror HllError {
   InvalidPrecision(Int32)
+  PrecisionMismatch(expected~ : Int32, actual~ : Int32)
+  SerializationError(String)
 }
 
 ///|
