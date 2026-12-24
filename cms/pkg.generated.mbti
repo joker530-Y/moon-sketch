@@ -11,6 +11,8 @@ import {
 #derive(Eq, @debug.Debug)
 pub suberror CmsError {
   InvalidParameter(String)
+  DimensionMismatch(expected_width~ : Int32, actual_width~ : Int32, expected_depth~ : Int32, actual_depth~ : Int32)
+  SerializationError(String)
 }
 
 // Types and methods
@@ -23,11 +25,20 @@ pub fn CountMinSketch::clear(Self) -> Unit
 pub fn CountMinSketch::depth(Self) -> Int32
 pub fn CountMinSketch::estimate_bytes(Self, Bytes) -> UInt64
 pub fn CountMinSketch::estimate_string(Self, String) -> UInt64
+pub fn CountMinSketch::from_bytes(Bytes) -> Self raise CmsError
 pub fn CountMinSketch::memory_bytes(Self) -> Int32
+pub fn CountMinSketch::merge(Self, Self) -> Unit raise CmsError
 pub fn CountMinSketch::new(Int32, Int32) -> Self raise CmsError
+pub fn CountMinSketch::to_bytes(Self) -> Bytes
 pub fn CountMinSketch::total_count(Self) -> UInt64
 pub fn CountMinSketch::width(Self) -> Int32
 pub fn CountMinSketch::with_error_bounds(Double, Double) -> Self raise CmsError
+
+type HeavyHitter
+pub fn HeavyHitter::new(Int32, Int32, Int32) -> Self raise CmsError
+pub fn HeavyHitter::observe(Self, String, count? : UInt64) -> Unit
+pub fn HeavyHitter::sketch(Self) -> CountMinSketch
+pub fn HeavyHitter::top_k(Self) -> Array[(String, UInt64)]
 
 // Type aliases
 

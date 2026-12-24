@@ -10,6 +10,7 @@ test "parameter validation and error-bound sizing" {
     false
   } catch {
     @cms.InvalidParameter(_) => true
+    _ => false
   }
   assert_true(bad_dim)
   let bad_eps = try {
@@ -17,6 +18,7 @@ test "parameter validation and error-bound sizing" {
     false
   } catch {
     @cms.InvalidParameter(_) => true
+    _ => false
   }
   assert_true(bad_eps)
 }

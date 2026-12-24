@@ -3,6 +3,13 @@
 #derive(Eq, Debug)
 pub suberror CmsError {
   InvalidParameter(String)
+  DimensionMismatch(
+    expected_width~ : Int32,
+    actual_width~ : Int32,
+    expected_depth~ : Int32,
+    actual_depth~ : Int32,
+  )
+  SerializationError(String)
 }
 
 ///|

@@ -1,0 +1,80 @@
+///|
+const CMS_MAGIC : String = "MCMS"
+
+///|
+const CMS_VERSION : Int32 = 1
+
+///|
+/// Merges `other` into `self` by element-wise addition of counters.
+/// Both sketches must share identical `width` and `depth`.
+pub fn CountMinSketch::merge(
+  self : CountMinSketch,
+  other : CountMinSketch,
+) -> Unit raise CmsError {
+  if self.width != other.width || self.depth != other.depth {
+    raise DimensionMismatch(
+      expected_width=self.width,
+      actual_width=other.width,
+      expected_depth=self.depth,
+      actual_depth=other.depth,
+    )
+  }
+  let len = self.table.length()
+  for i = 0; i < len; i = i + 1 {
+    self.table[i] = self.table[i] + other.table[i]
+  }
+  self.total += other.total
+}
+
+///|
+/// Serializes the sketch into a little-endian binary snapshot.
+/// Format: 4-byte magic (`MCMS`) | 1-byte version | u32 width | u32 depth | u64 total | table[u64].
+pub fn CountMinSketch::to_bytes(self : CountMinSketch) -> Bytes {
+  let len = self.table.length()
+  let buf = @buffer.Buffer(capacity=21 + len * 8)
+  @hash.write_header(buf, CMS_MAGIC, CMS_VERSION)
+  @hash.write_u32_le(buf, self.width.reinterpret_as_uint())
+  @hash.write_u32_le(buf, self.depth.reinterpret_as_uint())
+  @hash.write_u64_le(buf, self.total)
+  for i = 0; i < len; i = i + 1 {
+    @hash.write_u64_le(buf, self.table[i])
+  }
+  buf.to_bytes()
+}
+
+///|
+/// Restores a `CountMinSketch` from a binary snapshot produced by `to_bytes`.
+pub fn CountMinSketch::from_bytes(
+  data : Bytes,
+) -> CountMinSketch raise CmsError {
+  let mut off = @hash.check_header(data, CMS_MAGIC, CMS_VERSION) catch {
+    e => raise SerializationError(e.to_string())
+  }
+  let width = (@hash.read_u32_le(data, off) catch {
+    e => raise SerializationError(e.to_string())
+  }).reinterpret_as_int()
+  off += 4
+  let depth = (@hash.read_u32_le(data, off) catch {
+    e => raise SerializationError(e.to_string())
+  }).reinterpret_as_int()
+  off += 4
+  let total = @hash.read_u64_le(data, off) catch {
+    e => raise SerializationError(e.to_string())
+  }
+  off += 8
+  if width <= 0 || depth <= 0 {
+    raise SerializationError("width and depth must be > 0")
+  }
+  let len = width * depth
+  if off + len * 8 != data.length() {
+    raise SerializationError("snapshot byte length mismatch")
+  }
+  let table = FixedArray::make(len, 0UL)
+  for i = 0; i < len; i = i + 1 {
+    table[i] = @hash.read_u64_le(data, off) catch {
+      e => raise SerializationError(e.to_string())
+    }
+    off += 8
+  }
+  { width, depth, table, total, }
+}
