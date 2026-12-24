@@ -14,6 +14,8 @@ pub fn optimal_hash_count(Int32, Int32) -> Int32
 #derive(Eq, @debug.Debug)
 pub suberror BloomError {
   InvalidParameter(String)
+  DimensionMismatch(expected_bits~ : Int32, actual_bits~ : Int32, expected_hashes~ : Int32, actual_hashes~ : Int32)
+  SerializationError(String)
 }
 
 // Types and methods
@@ -26,10 +28,13 @@ pub fn BloomFilter::contains_bytes(Self, Bytes) -> Bool
 pub fn BloomFilter::contains_string(Self, String) -> Bool
 pub fn BloomFilter::estimated_count(Self) -> Double
 pub fn BloomFilter::estimated_fp_rate(Self) -> Double
+pub fn BloomFilter::from_bytes(Bytes) -> Self raise BloomError
 pub fn BloomFilter::hash_count(Self) -> Int32
 pub fn BloomFilter::memory_bytes(Self) -> Int32
+pub fn BloomFilter::merge(Self, Self) -> Unit raise BloomError
 pub fn BloomFilter::new(Int32, Double) -> Self raise BloomError
 pub fn BloomFilter::set_bits(Self) -> Int32
+pub fn BloomFilter::to_bytes(Self) -> Bytes
 pub fn BloomFilter::with_params(Int32, Int32) -> Self raise BloomError
 
 // Type aliases

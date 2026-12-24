@@ -14,6 +14,7 @@ test "new rejects invalid parameters" {
     false
   } catch {
     @bloom.InvalidParameter(_) => true
+    _ => false
   }
   assert_true(bad_n)
   let bad_p = try {
@@ -21,6 +22,7 @@ test "new rejects invalid parameters" {
     false
   } catch {
     @bloom.InvalidParameter(_) => true
+    _ => false
   }
   assert_true(bad_p)
 }

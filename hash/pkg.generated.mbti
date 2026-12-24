@@ -46,6 +46,7 @@ pub suberror CodecError {
   InvalidHeader(expected~ : String)
   UnsupportedVersion(found~ : Int32, supported~ : Int32)
 }
+pub fn CodecError::to_string(Self) -> String
 
 // Types and methods
 

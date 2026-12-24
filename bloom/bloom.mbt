@@ -3,6 +3,13 @@
 #derive(Eq, Debug)
 pub suberror BloomError {
   InvalidParameter(String)
+  DimensionMismatch(
+    expected_bits~ : Int32,
+    actual_bits~ : Int32,
+    expected_hashes~ : Int32,
+    actual_hashes~ : Int32,
+  )
+  SerializationError(String)
 }
 
 ///|

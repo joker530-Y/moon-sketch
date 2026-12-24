@@ -8,6 +8,28 @@ pub suberror CodecError {
 }
 
 ///|
+/// Formats a `CodecError` into a human-readable message.
+pub fn CodecError::to_string(self : CodecError) -> String {
+  match self {
+    UnexpectedEof(offset~, needed~, total~) =>
+      "unexpected EOF at offset " +
+      offset.to_string() +
+      " (needed " +
+      needed.to_string() +
+      ", total " +
+      total.to_string() +
+      ")"
+    InvalidHeader(expected~) => "invalid header magic, expected " + expected
+    UnsupportedVersion(found~, supported~) =>
+      "unsupported version " +
+      found.to_string() +
+      " (supported " +
+      supported.to_string() +
+      ")"
+  }
+}
+
+///|
 /// Appends a 32-bit unsigned integer in little-endian byte order.
 pub fn write_u32_le(buf : @buffer.Buffer, value : UInt32) -> Unit {
   buf.write_byte((value & 0xffU).to_byte())
