@@ -1,0 +1,12 @@
+# MoonBit build & package caches
+target/
+_build/
+.mooncakes/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editors / IDEs
+.vscode/
+.idea/
