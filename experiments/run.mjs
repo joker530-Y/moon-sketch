@@ -1,3 +1,4 @@
+import { names } from './config.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -10,7 +11,7 @@ if (!dir || dir.startsWith('--'))
 mkdirSync(dir, { recursive: true });
 const sizes = smoke ? [10000] : [10000, 100000, 1000000];
 const repeats = smoke ? 1 : 5;
-const names = ['set', 'bloom', 'cuckoo', 'hll', 'map', 'cms', 'sorted', 'digest'];
+
 const rows = [];
 const write = (file, data) => writeFileSync(dir + '/' + file, JSON.stringify(data, null, 2) + '\n');
 const run = (script, ...args) =>

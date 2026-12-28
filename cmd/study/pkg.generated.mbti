@@ -26,7 +26,7 @@ pub fn cms_add(@cms.CountMinSketch, String) -> Unit
 
 pub fn cms_merge(@cms.CountMinSketch, @cms.CountMinSketch) -> Unit
 
-pub fn cms_new() -> @cms.CountMinSketch
+pub fn cms_new(Int32, Bool) -> @cms.CountMinSketch
 
 pub fn cms_payload(@cms.CountMinSketch) -> Int32
 
@@ -76,7 +76,7 @@ pub fn top_add(@cms.HeavyHitter, String) -> Unit
 
 pub fn top_key(@cms.HeavyHitter, Int32) -> String
 
-pub fn top_new() -> @cms.HeavyHitter
+pub fn top_new(Int32, Bool) -> @cms.HeavyHitter
 
 // Errors
 

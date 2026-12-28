@@ -1,3 +1,4 @@
+import { names, tables } from './config.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
@@ -15,11 +16,13 @@ const pct = (ratio) => fixed(100 * ratio, 4) + '%';
 const max = (rows, field) => Math.max(...rows.map((r) => r[field]));
 const min = (rows, field) => Math.min(...rows.map((r) => r[field]));
 const med = (rows, field) => median(rows.map((r) => r[field]));
-assert.equal(perf.length, sizes.length * repeats * 8);
-assert.equal(accuracy.length, sizes.length * seeds * 78);
+assert.equal(perf.length, sizes.length * repeats * names.length);
+assert.equal(accuracy.length, sizes.length * seeds * (76 + 2 * Object.keys(tables).length));
 assert.equal(unique(perf.map((x) => [x.name, x.n, x.repetition].join())).length, perf.length);
 assert.equal(
-  unique(accuracy.map((x) => [x.type, x.n, x.seed, x.dist, x.order, x.shards, x.q].join())).length,
+  unique(
+    accuracy.map((x) => [x.type, x.variant, x.n, x.seed, x.dist, x.order, x.shards, x.q].join()),
+  ).length,
   accuracy.length,
 );
 const lines = [
@@ -41,7 +44,7 @@ for (const n of [...sizes].reverse()) {
     '| 实现 | 写入 M/s [范围] | 查询 M/s | 留存 KiB | 峰值 RSS MiB | 逻辑载荷 B | 快照 B | 四分片合并 ms |',
     '|---|---:|---:|---:|---:|---:|---:|---:|',
   );
-  for (const name of ['set', 'bloom', 'cuckoo', 'hll', 'map', 'cms', 'sorted', 'digest']) {
+  for (const name of names) {
     const rows = perf.filter((x) => x.n === n && x.name === name);
     assert.equal(rows.length, repeats);
     for (const r of rows) {
@@ -84,21 +87,24 @@ for (const n of [...sizes].reverse()) {
     '| 分布 | CMS 逐键求和高估中位数 | 最大单键高估次数 | 最低 P@10 / R@10 | 计入并列最低命中率 |',
     '|---|---:|---:|---:|---:|',
   );
-  for (const dist of ['uniform', 'zipf']) {
-    const rows = a.filter((x) => x.type === 'frequency' && x.dist === dist);
-    assert.equal(rows.length, seeds);
-    lines.push(
-      '| ' +
-        [
-          dist,
-          pct(med(rows, 'excessRatio')),
-          max(rows, 'worst'),
-          pct(min(rows, 'precisionAt10')),
-          pct(min(rows, 'tieAwareHits')),
-        ].join(' | ') +
-        ' |',
-    );
-  }
+  for (const variant of Object.keys(tables))
+    for (const dist of ['uniform', 'zipf']) {
+      const rows = a.filter(
+        (x) => x.type === 'frequency' && x.dist === dist && x.variant === variant,
+      );
+      assert.equal(rows.length, seeds);
+      lines.push(
+        '| ' +
+          [
+            variant + ' / ' + dist,
+            pct(med(rows, 'excessRatio')),
+            max(rows, 'worst'),
+            pct(min(rows, 'precisionAt10')),
+            pct(min(rows, 'tieAwareHits')),
+          ].join(' | ') +
+          ' |',
+      );
+    }
   lines.push(
     '',
     '| 延迟分布 | P90 最大相对误差 | P99 最大相对误差 | P99.9 最大相对误差 | 最大秩误差 | 最大 CDF 绝对误差 |',

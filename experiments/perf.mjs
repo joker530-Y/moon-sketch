@@ -1,9 +1,11 @@
+import { tables } from './config.mjs';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import * as m from '../_build/js/release/build/cmd/study/study.js';
 
 // No oracle, input arrays or other sketches share the measured process.
-const [, , name, size, repetition] = process.argv;
+const [, , variant, size, repetition] = process.argv;
+const name = tables[variant] ? 'cms' : variant;
 const n = Number(size);
 const latency = name === 'digest' || name === 'sorted';
 const counts = name === 'cms' || name === 'map';
@@ -14,6 +16,7 @@ const make = (length) => {
   if (name === 'set') return new Set();
   if (name === 'map') return new Map();
   if (name === 'sorted') return new Float64Array(length);
+  if (name === 'cms') return m.cms_new(...tables[variant]);
   return m[name + '_new'](n);
 };
 const add = m[name + '_add'];
@@ -92,7 +95,7 @@ if (merge) {
 }
 console.log(
   JSON.stringify({
-    name,
+    name: variant,
     n,
     repetition: Number(repetition),
     writeMs,

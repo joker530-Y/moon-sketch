@@ -1,3 +1,4 @@
+import { tables } from './config.mjs';
 import assert from 'node:assert/strict';
 import * as m from '../_build/js/release/build/cmd/study/study.js';
 const n = Number(process.argv[2]),
@@ -62,6 +63,7 @@ function latency(dist, generate) {
       // Regression guards for these fixtures, not distribution-free guarantees.
       assert.ok(rankError < 0.03, JSON.stringify({ n, seed, dist, order, shards, q, rankError }));
       if (dist === 'ties') assert.ok(Math.abs(estimate - exact) < 1e-7);
+      if (dist === 'bimodal' && q === 0.9) assert.ok(Math.abs(estimate / exact - 1) < 0.02);
       const cdf = m.digest_cdf(d, exact);
       assert.ok(cdf >= 0 && cdf <= 1);
       const mid = (bound(sorted, exact, false) + bound(sorted, exact, true)) / (2 * n);
@@ -117,15 +119,15 @@ function membership() {
   });
 }
 // Inverse CDF sampling over a finite Zipf vocabulary.
-function frequencies(zipf) {
+function frequencies(zipf, variant) {
   const rng = random(seed),
     domain = Math.min(100000, n / 2);
   const cumulative = new Float64Array(domain);
   let sum = 0;
   for (let i = 0; i < domain; ++i) cumulative[i] = sum += 1 / Math.pow(i + 1, 1.1);
   const counts = new Map(),
-    s = m.cms_new(),
-    h = m.top_new();
+    s = m.cms_new(...tables[variant]),
+    h = m.top_new(...tables[variant]);
   for (let i = 0; i < n; ++i) {
     const k = String(zipf ? bound(cumulative, rng() * sum, false) : Math.floor(rng() * domain));
     counts.set(k, (counts.get(k) ?? 0) + 1);
@@ -151,6 +153,8 @@ function frequencies(zipf) {
   if (zipf) assert.ok(hits >= 8);
   record({
     type: 'frequency',
+    variant,
+    payload: m.cms_payload(s),
     dist: zipf ? 'zipf' : 'uniform',
     keys: counts.size,
     excessRatio: excess / n,
@@ -169,6 +173,8 @@ latency('lognormal', (u, next) =>
 latency('bimodal', (u) => (u < 0.9 ? 10 + u : 1000 + u));
 latency('ties', (u) => (u < 0.99 ? 10 : 1000));
 membership();
-frequencies(false);
-frequencies(true);
+for (const variant of Object.keys(tables)) {
+  frequencies(false, variant);
+  frequencies(true, variant);
+}
 console.log(JSON.stringify(rows));

@@ -114,8 +114,8 @@ pub fn hll_merge(s : @hll.HyperLogLog, other : @hll.HyperLogLog) -> Unit {
 
 ///|
 #export_name("cms_new")
-pub fn cms_new() -> @cms.CountMinSketch {
-  @cms.CountMinSketch::new(16384, 4) catch {
+pub fn cms_new(width : Int32, compact : Bool) -> @cms.CountMinSketch {
+  @cms.CountMinSketch::new(width, 4, compact~) catch {
     _ => abort("cms init")
   }
 }
@@ -212,8 +212,8 @@ pub fn digest_cdf(s : @tdigest.TDigest, x : Double) -> Double {
 
 ///|
 #export_name("top_new")
-pub fn top_new() -> @cms.HeavyHitter {
-  @cms.HeavyHitter::new(10, 16384, 4) catch {
+pub fn top_new(width : Int32, compact : Bool) -> @cms.HeavyHitter {
+  @cms.HeavyHitter::new(10, width, 4, compact~) catch {
     _ => abort("tracker init")
   }
 }
