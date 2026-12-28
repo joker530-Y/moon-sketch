@@ -117,11 +117,12 @@ Each sketch supports `to_bytes()` and `Type::from_bytes(data)`. For JSON transpo
 
 ### Migration and update semantics
 
-Upgrade readers before writers. The JSON envelope preserves the binary version. Old readers reject v2. Bloom, Cuckoo and HLL remain at v1.
+Upgrade readers before writers. The JSON envelope preserves the binary version. Readers limited to v1 reject v2. P2.2.1 and earlier cannot read MTDG v3. Bloom, Cuckoo and HLL remain at v1.
 
 - New CMS instances use MCMS v2 with a distinct deterministic seed per row. The sizing formulas do not prove independence. Restored v1 instances keep double hashing for reads, updates, merges and writes. Mixed versions cannot merge. Replay source events to migrate.
 - Standard and conservative adds saturate each counter and the total at the UInt64 maximum. For atomic rejection use `add_checked_bytes` or `add_checked_string`, optionally with `conservative=true`. Checked updates and merges raise `InvalidParameter` before writing on overflow. HeavyHitter ignores zero weights, keeps incumbents on ties and returns a detached copy from `sketch()`. Use `clear()` on the tracker to reset it.
-- Integer weights represent repetitions. Before lossy compression, up to compression distinct values use type 7 quantiles and mid-rank CDFs. Fractional weights or compressed inputs use centroid interpolation. MTDG v2 preserves exact histograms and retained point masses. Plain centroids retain v1 encoding and legacy snapshots keep their original mid-rank interpolation. Original frequencies cannot be recovered from v1.
+- Integer weights represent repetitions. Before lossy compression, up to compression distinct values use type 7 quantiles and mid-rank CDFs. Fractional weights or compressed inputs use centroid interpolation. Adds and merges reject overflow or a positive operand lost entirely to rounding before any mutation.
+- MTDG v1/v2 cannot identify the originating interpolation policy. Compressed legacy summaries default to P2.2 mid-ranks. For known P2.2.1 snapshots pass `p221_gaps=true` to `from_bytes` or `from_json` on every read. Read-only round trips preserve the original bytes. Adding, merging nonempty input or clearing switches to the new policy. Exact histograms still use v2. New compressed summaries use v3 with the v2 flag layout. Old centroids cannot recover discarded observations.
 - The logical centroid size includes two doubles and a one-byte point flag. Plain v1 snapshots omit that flag and can be smaller than the logical payload.
 
 ## Read the benchmark
@@ -132,7 +133,7 @@ On the reference workload, the merged digest used 1,887 bytes of centroid data v
 
 ## Million-event study
 
-The [comparison with the original baseline](experiments/optimized/comparison.md) and [results](experiments/optimized/results.md) cover 10k, 100k and 1M events. See the [method](experiments/README.md), [timing and memory data](experiments/optimized/performance.csv) and [accuracy data](experiments/optimized/accuracy.csv). Run from the repository root with Node.js 22.7+ and Python 3.10+.
+The [P2.2.2 comparison](experiments/review/comparison.md), [ten paired trials](experiments/review/trials.md) and [results](experiments/review/results.md) cover accuracy and JS performance. See the [method](experiments/README.md), [raw measurements](experiments/review/performance.csv) and [accuracy data](experiments/review/accuracy.csv). Run from the repository root with Node.js 22.7+ and Python 3.10+.
 
 ```bash
 moon build cmd/study --target js --release
@@ -141,15 +142,17 @@ node experiments/report.mjs _build/study _build/study/report
 python3 experiments/verify.py _build/study/report/accuracy.csv
 ```
 
-Four paired JS Release trials on Windows x64 with Node.js 26.13.1 alternated the order of the two builds. At one million events, median insert throughput ratios were 2.57× for Bloom, 1.76× for HLL, 1.47× for default CMS and 1.00× for t-digest. Bloom median process peak RSS fell from 162.9 to 112.9 MiB, including runtime overhead.
+With a single extreme outlier in a million-event bimodal stream, P90 changed from 386.410 to 10.89978 against an exact 10.90000. When the low mode contained exactly 90% of the data, the maximum absolute error with integer weights fell from 891 to 0.00000666 across four orders. The gap heuristic can still miss overlapping modes or multiple extreme outliers.
 
-Python independently checks 675 quantile rows across 45 datasets. Preserving observations around large gaps reduced the largest observed million-event bimodal P90 relative error from 4677.35% to 0.0004%. Gap detection is heuristic. Pareto P99.9 maximum relative error stayed at 1.68%.
+Python independently verifies 675 quantile and CDF error rows and 54 CMS and Top-K rows. The largest observed million-event Pareto P99.9 relative error fell from 1.68% to 0.65%. See the [earlier study](experiments/optimized/comparison.md) for the previous storage and hashing optimizations.
+
+In ten paired JS Release trials the median t-digest throughput ratios were 1.007× for inserts and 0.851× for queries. Both 95% bootstrap intervals included 1. Query-heavy deployments should check this observed slowdown against their own workload.
 
 ### CMS for high-cardinality streams
 
 With `@cms.CountMinSketch::new(65536, 4, compact=true)`, the same 512 KiB base counter budget supports four times the default-layout baseline width of 16384. Median summed excess divided by event count fell from 154.09% to 7.93% on uniform input and from 13.57% to 0.45% on Zipf input. Only widening the table reduces collisions.
 
-Compact cells spill to a separate UInt64 map at 65535, which costs extra memory. Snapshots retain full counts and grow roughly fourfold at this width. Pass `compact=true` again to `from_bytes` or `from_json` to restore compact storage. The default layout still uses UInt64 cells.
+Use `memory_bytes64()` for exact CMS payload size. The legacy Int32 accessor caps at 2147483647. Compact cells spill to a separate UInt64 map at 65535, which costs extra memory. Snapshots retain full counts and grow roughly fourfold at this width. Pass `compact=true` again to `from_bytes` or `from_json` to restore compact storage. The default layout still uses UInt64 cells.
 
 ## License
 

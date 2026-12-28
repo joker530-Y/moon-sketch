@@ -1,5 +1,9 @@
 # 百万级流式统计实验
 
+[P2.2.2 精度对照](review/comparison.md) · [十轮配对吞吐量](review/trials.md) · [三档结果](review/results.md) · [配对原始数据](review/paired.csv) · [性能 CSV](review/performance.csv) · [精度 CSV](review/accuracy.csv) · [环境](review/environment.json)
+
+P2.2.1 记录（提交 `7df9020`）如下。
+
 [优化前后对比](optimized/comparison.md) · [优化后三档结果](optimized/results.md) · [交替复测](optimized/paired.csv) · [新版性能 CSV](optimized/performance.csv) · [新版精度 CSV](optimized/accuracy.csv)
 
 以下为固定基线（提交 `da0bf30`）。[三档汇总](results/results.md) · [性能原始数据](results/performance.csv) · [精度原始数据](results/accuracy.csv) · [环境](results/environment.json)
@@ -17,11 +21,37 @@ node experiments/report.mjs _build/study _build/study/report
 python3 experiments/verify.py _build/study/report/accuracy.csv
 ```
 
-加速检查时，在第二条命令末尾加 `--smoke`，仅测 10,000 条、1 轮和种子 17。CI 的 JS 任务采用这个模式。只想复核仓库内的结果时，直接执行 `python3 experiments/verify.py experiments/results/accuracy.csv`。不要将产物目录或本机路径提交到仓库。
+加速检查时，在第二条命令末尾加 `--smoke`，仅测 10,000 条、1 轮和种子 17。CI 的 JS 任务采用这个模式。只想复核仓库内的结果时，直接执行 `python3 experiments/verify.py experiments/review/accuracy.csv`。早期 CSV 没有 CDF 原值和热点键，需加 `--legacy` 仅复核分位数。不要将产物目录或本机路径提交到仓库。
 
-## 比较版本
+## 复现 P2.2.2 对照
 
-完整实验结束后，可从仓库根目录运行以下命令。仅做 CSV 对照时直接运行最后一条。基线提交必须在本地可用，`_build/reference` 应是新目录。
+完成上方全量实验后，从仓库根目录执行。配对分配量采集使用支持 `v8.getHeapStatistics().total_allocated_bytes` 的 Node，本次使用 26.13.1。基线为 `7df9020`，只在基线副本中添加同一份 [边界实验程序](../cmd/stress/main.mbt)，不改变任何算法包。以下命令适用于 Bash，Windows PowerShell 7 可将 `cp -R` 换成 `Copy-Item -Recurse`。
+
+```bash
+git clone --local . _build/p222-reference
+git -C _build/p222-reference switch --detach 7df9020
+cp -R cmd/stress _build/p222-reference/cmd/
+cd _build/p222-reference
+moon build cmd/study --target js --release
+moon run cmd/stress --target js --release > ../study/report/stress-base.csv
+cd ../..
+moon run cmd/stress --target js --release > _build/study/report/stress-current.csv
+node experiments/paired.mjs _build/p222-reference _build/study/report/paired.csv --extended
+python3 experiments/trials.py _build/study/report
+python3 experiments/review.py experiments/optimized _build/study/report
+python3 -B experiments/test_verify.py
+python3 -B experiments/test_trials.py
+```
+
+- **边界实验**覆盖三个规模。控制组中 90.1% 位于低峰，污染组仅把最大值换为 1,000,000。另取恰好 90% 低峰，分别加权 2 或逐个插入两次。步长为 1、3、7919、n−1，均与样本数互质。[脚本](review.py)从分位点两侧的次序统计量独立计算精确值，并核对 30 对测试的恢复结果。[旧版](review/stress-base.csv)和[新版](review/stress-current.csv)均包含序列化前后的 P90、CDF 与快照字节数。
+- **独立复核**按种子重建样本，对照 675 条分位数及经验中秩，重新计算 CDF 误差。Python 另用整数哈希和普通数组重放保守更新，检查两种宽度、三种布局的累计高估、最坏高估和载荷。按精确频次计算所报热点键的命中率、并列命中率与召回率，并检查估计顺序。候选键由 MoonBit 导出，独立复核不重现候选淘汰过程。
+- **配对实验**使用同一份新版计时脚本加载两版 JS，五种实现各十对，每对各一个新进程，顺序逐轮交替。以成对比值的中位数汇总，固定随机种子 222，有放回重采样十对共 10,000 次，取第 250 和 9750 个有序结果。区间反映本机重复测量波动。未固定 CPU 频率，也未隔离其他系统负载。
+- **分配量**取构造前至写入完毕、主动 GC 前的 V8 累计分配字节差，包含输入生成和运行时分配，不含所有外部内存。它不能替代峰值 RSS 或 GC 后留存量。十轮配对使用 Pareto 流测试 t-digest，与双峰边界实验分开。写入配对倍数为 1.007，查询为 0.851。查询点估计下降约 15%，95% 重采样区间为 0.746–1.066，无法据此断言所有负载都会出现相同降幅。两版配对留存差值均为负，不能用来估计摘要大小。
+- **复测记录**保留了优化查询循环前的[首次结果](review/initial-trials.md)和[首次配对数据](review/initial-paired.csv)。之后只有 t-digest 实现变化，重新运行了全部十对 t-digest、三档各五轮单独计时以及全量精度实验。其他四个配对对象沿用原十对记录。
+
+## 历史对照 P2.2 → P2.2.1
+
+要重现历史版本，请先在独立副本切换到 `7df9020` 并按该版本说明完成实验。仅做 CSV 对照时直接运行最后一条。基线提交必须在本地可用，`_build/reference` 应是新目录。
 
 ```bash
 git clone --local . _build/reference
@@ -47,7 +77,7 @@ packed 与 wide 为紧凑存储，单元达到 65535 时使用额外的 UInt64 �
 
 ### t-digest 的间隙判定
 
-相邻均值之间的距离需同时大于全局跨度的 5% 和两侧局部间距的 16 倍，且至少有四个点。压缩时保留间隙两侧的观测点。查询时将间隙内的 CDF 视为累计质量平台，分位数仅在跨越边界的一个样本步长内做线性插值。这是启发式规则，极端离群点、相互重叠的峰和已在旧快照中混合的质心都可能影响效果。改进边界处理后，已重新测量全部 digest 性能与精度行，其他结构沿用同一轮未受影响的实测行。
+新版先从已排序的质心两端各略去 2.5%（向下取整，最少 1 个、最多 4 个），只用于估计跨度，所有样本仍参与统计。相邻均值之间的距离需同时大于该跨度的 5% 和两侧局部间距的 16 倍，且至少有四个点。压缩时保留间隙两侧的观测点。查询时将间隙内的 CDF 视为累计质量平台，分位数仅在跨越边界的一个样本步长内做线性插值。这是启发式规则，极端离群点、相互重叠的峰和已在旧快照中混合的质心都可能影响效果。压缩时保护两侧锚点，整数频次的边界以未归一化的样本序号处理。
 
 ## 如何读百万级基线结果
 
