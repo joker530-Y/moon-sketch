@@ -218,12 +218,20 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
   let mut current = self.points[0]
   let mut before = 0.0
   let mut end = limit(0.0, self.compression)
+  // Retain the observations immediately on either side as anchors.
+  // Sliding the window evaluates each candidate gap just once.
+  let mut previous_gap = false
+  let mut gap = self.points.length() > 1 && self.gap_before(1)
   for i in 1..<self.points.length() {
+    let next_gap = i + 1 < self.points.length() && self.gap_before(i + 1)
+    let protected_edge = previous_gap || gap || next_gap
+    previous_gap = gap
+    gap = next_gap
     let next = self.points[i]
     let weight = current.weight + next.weight
     if (before + weight) / self.total <= end &&
       weight.is_finite() &&
-      !self.gap_before(i) {
+      !protected_edge {
       current = {
         atom: current.mean == next.mean && current.atom && next.atom,
         mean: interpolate(current.mean, next.mean, next.weight / weight),

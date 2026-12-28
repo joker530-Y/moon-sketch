@@ -21,3 +21,15 @@ test "separated continuous modes preserve the rank boundary after merging and re
     }
   }
 }
+
+///|
+test "rank immediately inside a mode uses its edge, not the last merged centroid" {
+  let d = @tdigest.TDigest::new()
+  for i in 0..<100000 {
+    let j = i * 7919 % 100000
+    let x = j.to_double() / 100000.0
+    d.add(if j < 90010 { 10.0 + x } else { 1000.0 + x })
+  }
+  assert_true((d.quantile(0.9) - 10.9).abs() < 0.001)
+  assert_true((d.cdf(10.9) - 0.9).abs() < 0.001)
+}
