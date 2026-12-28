@@ -46,7 +46,7 @@ cd moon-sketch
 # 静态检查（零警告）
 moon check --deny-warn
 
-# 运行全部单元测试（80 passed, 0 failed）
+# 运行全部单元测试（103 passed, 0 failed）
 moon test
 
 # 运行端到端流式分析 Demo
@@ -136,7 +136,7 @@ moon run .
 ```text
 2.0004884402538363
 /chat 3
-120
+117.44999999999997
 ```
 
 ### 从 Mooncakes 安装
@@ -152,8 +152,8 @@ moon run .
 | [bloom](./bloom/pkg.generated.mbti) | `BloomFilter::new(n, p)`、`with_params(m, k)`、`add_*` | `contains_*`、`estimated_count`、`estimated_fp_rate`、`set_bits`、`bit_count`、`hash_count`、`clear`、`merge` |
 | [cuckoo](./cuckoo/pkg.generated.mbti) | `CuckooFilter::new(capacity)`、`insert_*`、`delete_*` | `contains_*`、`len`、`capacity`、`load_factor` |
 | [hll](./hll/pkg.generated.mbti) | `HyperLogLog::new(p)`、`add_*`、`add_u64` | `count`、`relative_error`、`precision`、`register_count`、`clear`、`merge` |
-| [cms](./cms/pkg.generated.mbti) | `CountMinSketch::new(width, depth)`、`with_error_bounds(epsilon, delta)`、`add_*`、`add_conservative_*` | `estimate_*`、`total_count`、`width`、`depth`、`clear`、`merge` |
-| [cms](./cms/pkg.generated.mbti) | `HeavyHitter::new(k, width, depth)`、`observe(key, count=1UL)` | `top_k` 返回按估计频次降序排列的候选项，`sketch` 返回底层 CMS |
+| [cms](./cms/pkg.generated.mbti) | `CountMinSketch::new(width, depth)`、`with_error_bounds(epsilon, delta)`、`add_*`、`add_conservative_*`、`add_checked_*` | `estimate_*`、`total_count`、`width`、`depth`、`clear`、`merge` |
+| [cms](./cms/pkg.generated.mbti) | `HeavyHitter::new(k, width, depth)`、`observe(key, count=1UL)` | `top_k` 返回按估计频次降序排列的候选项，`sketch()` 返回独立副本，`clear()` 同时清空候选集和计数表 |
 | [tdigest](./tdigest/pkg.generated.mbti) | `TDigest::new(compression=100.0)`、`add(value, weight=1.0)`、`compress` | `quantile`、`cdf`、`min`、`max`、`total_weight`、`centroid_count`、`clear`、`merge` |
 | [hash](./hash/pkg.generated.mbti) | `encode_string`、`fnv1a64`、`splitmix64`、`hash_*`、`hash_u64`、`hash_pair`、`hash_pair_string` | 小端 u32/u64/f64 读写、`write_header`、`check_header`、`snapshot_json`、`snapshot_bytes` |
 
@@ -163,10 +163,19 @@ Bloom 的 `optimal_bit_count(n, p)` 和 `optimal_hash_count(m, n)` 可用于预�
 
 - Bloom 的 n 为正数，目标误判率 p 在 (0, 1) 内。超过设计容量时误判率可能升高。Cuckoo 的插入失败返回 `false`，原有记录会保留。仅删除确认插入且尚未删除的键，避免指纹碰撞误删其他记录。
 - HLL 的精度 p 取 4 到 16，寄存器占 2^p 字节。Bloom 合并要求位数和哈希次数相同，HLL 要求精度相同。两者重复合并同一快照不改变结果。
-- CMS 的 ε 和 δ 均在 (0, 1) 内。合并要求宽度和深度相同。CMS 与 t-digest 重复合并会重复计入权重。保守更新后的 CMS 合并结果可能与单流有差异。
+- CMS 的 ε 和 δ 均在 (0, 1) 内。合并要求宽度、深度和哈希版本相同。CMS 与 t-digest 重复合并会重复计入权重。保守更新后的 CMS 合并结果可能与单流有差异。
 - t-digest 的 compression 至少为 10，样本必须有限且权重为正。分位点 q 在 [0, 1] 内。空摘要查询抛出 `EmptyDigest`。合并采用接收方压缩参数，合并顺序可能影响结果。
 - `merge` 原地更新接收方。参数和维度错误通过 `raise` 报告。示例为便于运行使用 `abort`，服务端可按包的错误类型分别处理。
 - JSON 对象的 `base64` 字段保存完整的二进制快照，包含四字节魔数和版本号。格式保留 UInt64 精度，体积大于原始字节。先用 `@json.parse` 解析文本，再调用目标类型的 `from_json`。非法快照抛出 `SerializationError`。格式检查不能检测所有内容损坏。
+
+### 更新语义与快照兼容性
+
+升级时先更新读取方。二进制和 JSON 共用同一版本字段，旧版读取方会拒绝 v2。Bloom、Cuckoo 和 HLL 继续使用 v1。
+
+- **CMS** 默认写入 MCMS v2，每行单独选用确定性种子。ε、δ 用于估算尺寸，不能据此保证哈希行统计独立。读取 v1 时沿用原双哈希布局，继续更新、合并同版本或导出仍为 v1。不同版本无法直接合并，迁移时需要将原始事件重放到新的 v2 实例。
+- **计数溢出**。普通和保守更新将各计数器与总数分别限制在 UInt64 最大值。需要精确检查时使用 `s.add_checked_string("x", count=3UL, conservative=true)` 或 `add_checked_bytes`。检查式更新与合并遇到总数溢出会在写入前抛出 `InvalidParameter`。HeavyHitter 忽略零权重，估计相同时保留已有候选项。
+- **t-digest**。整数权重代表重复次数。在不同取值数不超过 compression 且尚未有损压缩时，分位数按展开样本的 (n−1)q 插值，CDF 对相同值计半权。出现小数权重、超过容量或合并压缩摘要后使用质心近似。保留的整数重复点占据相应秩区间。旧 MTDG v1 质心不含点质量标记，读取后沿用中秩插值，无法恢复已丢失的原始频次。精确频次或含重复点标记的摘要写入 v2，普通质心仍写入 v1。
+- **空间口径**。每个质心的逻辑载荷为两个 Double 和一个标志字节，共 17 B。v1 快照省略标志，因此可能小于逻辑载荷。实际分配还受运行时对齐和容器容量影响。
 
 ## 实测 Demo 输出（20,000 事件 / 2 分片）
 
@@ -206,7 +215,7 @@ Events processed: 20000 (2 shards)
   P95 exact=44.71, est=44.8
   P99 exact=99.88, est=99.99
   P99.9 exact=312.36, est=317.34
-  Centroids: 106, payload: 1696 bytes
+  Centroids: 106, payload: 1802 bytes
 
 [6] Binary snapshot sizes (to_bytes)
   HLL snapshot       : 4102 B
@@ -228,17 +237,17 @@ Events processed: 20000 (2 shards)
 | Cuckoo | false_positives | 0 | 11 | 0.011% | 80000 | 32768 | 32781 |
 | HLL | distinct | 10000 | 10005.8539 | 0.0585% | 80000 | 4096 | 4102 |
 | CMS-1024x4 | hottest_key | 10000 | 10000 | 0% | 80000 | 32768 | 32789 |
-| CMS-1024x4 | sum_estimates | 93668 | 201672 | 115.3051% | 80000 | 32768 | 32789 |
+| CMS-1024x4 | sum_estimates | 93668 | 199355 | 112.8315% | 80000 | 32768 | 32789 |
 | CMS-4096x4 | hottest_key | 10000 | 10000 | 0% | 80000 | 131072 | 131093 |
-| CMS-4096x4 | sum_estimates | 93668 | 101558 | 8.4234% | 80000 | 131072 | 131093 |
-| TDigest | P50 | 14.1421 | 14.1559 | 0.097% | 800000 | 1776 | 1817 |
-| TDigest | P90 | 31.6221 | 31.7172 | 0.3005% | 800000 | 1776 | 1817 |
-| TDigest | P95 | 44.7193 | 44.8665 | 0.3291% | 800000 | 1776 | 1817 |
-| TDigest | P99 | 99.9755 | 100.0601 | 0.0846% | 800000 | 1776 | 1817 |
-| TDigest | P99.9 | 315.4417 | 314.683 | 0.2405% | 800000 | 1776 | 1817 |
+| CMS-4096x4 | sum_estimates | 93668 | 101436 | 8.2931% | 80000 | 131072 | 131093 |
+| TDigest | P50 | 14.1421 | 14.1559 | 0.097% | 800000 | 1887 | 1817 |
+| TDigest | P90 | 31.6221 | 31.7172 | 0.3005% | 800000 | 1887 | 1817 |
+| TDigest | P95 | 44.7193 | 44.8665 | 0.3291% | 800000 | 1887 | 1817 |
+| TDigest | P99 | 99.9755 | 100.0601 | 0.0846% | 800000 | 1887 | 1817 |
+| TDigest | P99.9 | 315.4417 | 314.683 | 0.2405% | 800000 | 1887 | 1817 |
 
 - **成员与基数**。精确集合存入 10,000 个 UInt64 键。Bloom 目标误判率 1%，Cuckoo 按 10,000 个键初始化。两者都检查所有已插入键，另用 100,000 个未插入键测量误判率。HLL 使用 p=12，以集合大小计算相对误差。
-- **频次**。对键 i（0 到 9,999）做一次权重为 ⌊10000/(i+1)⌋ 的保守更新，精确基线为 UInt64 数组。两个宽度都准确估出了最热键。逐键求和（sum_estimates）会重复计算碰撞，表宽从 1,024 增至 4,096 后，高估从 115.31% 降至 8.42%，但载荷已超过稠密数组。需要事件总量时应读取 `total_count()`，两组结果均为 93,668。
+- **频次**。对键 i（0 到 9,999）做一次权重为 ⌊10000/(i+1)⌋ 的保守更新，精确基线为 UInt64 数组。两个宽度都准确估出了最热键。逐键求和（sum_estimates）会重复计算碰撞，表宽从 1,024 增至 4,096 后，高估从 112.83% 降至 8.29%，但载荷已超过稠密数组。需要事件总量时应读取 `total_count()`，两组结果均为 93,668。
 - **延迟**。将 100,000 个 Pareto（α=2）样本按轮询分到四个节点。每个节点以 compression=100 压缩并序列化，接收端恢复后合并。精确基线对所有 Double 排序，在 (n−1)q 处线性插值。这里报告的相对误差只适用于这组输入和合并顺序。
 - **统计口径**。载荷仅计键、数组元素、位图、指纹、寄存器、计数器或合并后的质心，不含容器开销、空闲容量和排序工作区。快照大小取 `to_bytes().length()`，含格式头。表中未测量进程峰值内存或吞吐量。
 

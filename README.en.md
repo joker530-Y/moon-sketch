@@ -26,7 +26,7 @@ The demo processes 20,000 requests across two shards. The benchmark writes CSV. 
 | [BloomFilter::new(n, p)](./bloom/pkg.generated.mbti) | Check whether a key may be present | Set n to expected cardinality and p to a false positive rate in (0, 1). Merge only matching bit and probe counts. |
 | [CuckooFilter::new(capacity)](./cuckoo/pkg.generated.mbti) | Track membership with deletion | Check the insertion result. Only delete keys known to have been inserted and still present. A fingerprint collision can remove another key. |
 | [HyperLogLog::new(p)](./hll/pkg.generated.mbti) | Estimate distinct users | Choose p from 4 to 16. Registers use 2^p bytes. Merge sketches of equal precision. |
-| [CountMinSketch::new(width, depth)](./cms/pkg.generated.mbti) | Estimate key frequencies | Merge equal dimensions. Use `total_count()` for the stream total. Summing estimates counts collisions repeatedly. |
+| [CountMinSketch::new(width, depth)](./cms/pkg.generated.mbti) | Estimate key frequencies | Merge equal dimensions and hash versions. Use `total_count()` for the stream total. Summing estimates counts collisions repeatedly. |
 | [HeavyHitter::new(k, width, depth)](./cms/pkg.generated.mbti) | Track popular keys | `top_k()` returns candidates in descending order. The underlying sketch snapshot excludes the candidate list. |
 | [TDigest::new(compression=100.0)](./tdigest/pkg.generated.mbti) | Estimate latency percentiles | Supply finite samples with positive weights. Compression must be at least 10. Empty queries raise `EmptyDigest`. |
 
@@ -108,18 +108,27 @@ Expected output shows estimated unique users, the most frequent endpoint and the
 ```text
 2.0004884402538363
 /chat 3
-120
+117.44999999999997
 ```
 
 ## Snapshots
 
 Each sketch supports `to_bytes()` and `Type::from_bytes(data)`. For JSON transport use `to_json()` and `Type::from_json(value)` as shown above. The JSON object stores the versioned binary snapshot in a Base64 string under `base64`. This preserves 64-bit counters across JavaScript boundaries. Invalid envelopes or incompatible binary headers raise `SerializationError`. There is no checksum.
 
+### Migration and update semantics
+
+Upgrade readers before writers. The JSON envelope preserves the binary version. Old readers reject v2. Bloom, Cuckoo and HLL remain at v1.
+
+- New CMS instances use MCMS v2 with a distinct deterministic seed per row. The sizing formulas do not prove independence. Restored v1 instances keep double hashing for reads, updates, merges and writes. Mixed versions cannot merge. Replay source events to migrate.
+- Standard and conservative adds saturate each counter and the total at the UInt64 maximum. For atomic rejection use `add_checked_bytes` or `add_checked_string`, optionally with `conservative=true`. Checked updates and merges raise `InvalidParameter` before writing on overflow. HeavyHitter ignores zero weights, keeps incumbents on ties and returns a detached copy from `sketch()`. Use `clear()` on the tracker to reset it.
+- Integer weights represent repetitions. Before lossy compression, up to compression distinct values use type 7 quantiles and mid-rank CDFs. Fractional weights or compressed inputs use centroid interpolation. MTDG v2 preserves exact histograms and retained point masses. Plain centroids retain v1 encoding and legacy snapshots keep their original mid-rank interpolation. Original frequencies cannot be recovered from v1.
+- The logical centroid size includes two doubles and a one-byte point flag. Plain v1 snapshots omit that flag and can be smaller than the logical payload.
+
 ## Read the benchmark
 
 The [benchmark](./cmd/bench/main.mbt) compares filters and HLL with a set of 10,000 UInt64 keys, CMS with a dense frequency array, and four merged t-digests with 100,000 sorted Pareto samples. The two filters report false positives over 100,000 absent keys. Other rows report absolute relative error. Byte counts exclude allocator overhead, spare capacity and temporary buffers.
 
-On the reference workload, the merged digest used 1,776 bytes of centroid data versus 800,000 bytes of sorted values. P99 relative error was 0.085%. The CMS sum over all keys overestimated the total by 115.31% at width 1,024 and 8.42% at width 4,096. Both widths recovered the hottest key count exactly. These results depend on the workload. See the [full measurements](./README.md#精度与存储基准).
+On the reference workload, the merged digest used 1,887 bytes of centroid data versus 800,000 bytes of sorted values. P99 relative error was 0.085%. The CMS sum over all keys overestimated the total by 112.83% at width 1,024 and 8.29% at width 4,096. Both widths recovered the hottest key count exactly. These results depend on the workload. See the [full measurements](./README.md#精度与存储基准).
 
 ## License
 
