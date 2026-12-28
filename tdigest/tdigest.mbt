@@ -160,6 +160,31 @@ fn limit(left : Double, delta : Double) -> Double {
 }
 
 ///|
+// Guard only gaps that are large both globally and relative to the
+// adjacent spacings. A span threshold bounds the extra cuts per pass.
+// Use the same rule during compression and for restored summaries.
+fn TDigest::gap_before(self : TDigest, i : Int32) -> Bool {
+  if i == 0 {
+    return false
+  }
+  let a = self.points[i - 1].mean
+  let b = self.points[i].mean
+  let gap = b - a
+  if gap <= (self.high - self.low) * 0.05 {
+    return false
+  }
+  let prev = if i > 1 { self.points[i - 2].mean } else { self.low }
+  let next = if i + 1 < self.points.length() {
+    self.points[i + 1].mean
+  } else {
+    self.high
+  }
+  gap > 16.0 * (a - prev) &&
+  gap > 16.0 * (next - b) &&
+  self.points.length() >= 4
+}
+
+///|
 /// Sort and greedily merge adjacent observations subject to the K1 scale.
 /// A pre-weighted observation is indivisible even if it exceeds one interval.
 pub fn TDigest::compress(self : TDigest) -> Unit {
@@ -196,7 +221,9 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
   for i in 1..<self.points.length() {
     let next = self.points[i]
     let weight = current.weight + next.weight
-    if (before + weight) / self.total <= end && weight.is_finite() {
+    if (before + weight) / self.total <= end &&
+      weight.is_finite() &&
+      !self.gap_before(i) {
       current = {
         atom: current.mean == next.mean && current.atom && next.atom,
         mean: interpolate(current.mean, next.mean, next.weight / weight),
@@ -253,11 +280,27 @@ pub fn TDigest::quantile(
   let mut rank = 0.0
   let mut value = self.low
   let mut mass = 0.0
-  for c in self.points {
+  for i, c in self.points {
     let w = c.weight / self.total
     let mid = mass + w * 0.5
     let left = if c.atom { mass } else { mid }
     if q <= left {
+      if self.gap_before(i) {
+        // Avoid interpolating across an empty interval except for the
+        // single sample step that straddles the type-7 quantile.
+        let step = q * (self.total - 1.0) - (mass * self.total - 1.0)
+        return if self.total > 1.0 &&
+          !c.atom &&
+          !self.points[i - 1].atom &&
+          self.points[i - 1].weight >= 1.0 &&
+          c.weight >= 1.0 {
+          interpolate(value, c.mean, step)
+        } else if q < mass {
+          value
+        } else {
+          c.mean
+        }
+      }
       return interpolate(value, c.mean, (q - rank) / (left - rank))
     }
     rank = if c.atom { mass + w } else { mid }
@@ -328,6 +371,9 @@ pub fn TDigest::cdf(self : TDigest, x : Double) -> Double raise TDigestError {
       return (mass + tied * 0.5).clamp(min=0.0, max=1.0)
     }
     if x < c.mean {
+      if self.gap_before(i) {
+        return mass.clamp(min=0.0, max=1.0)
+      }
       let left = if c.atom { mass } else { mid }
       return interpolate(rank, left, fraction(x, value, c.mean)).clamp(
         min=0.0,
