@@ -77,6 +77,7 @@ function latency(dist, generate) {
         estimate,
         rankError,
         relativeError: Math.abs(estimate / exact - 1),
+        cdf,
         cdfError: Math.abs(cdf - mid),
       });
     }
@@ -160,6 +161,7 @@ function frequencies(zipf, variant) {
     excessRatio: excess / n,
     worst,
     threshold,
+    topKeys: [...top].join('|'),
     tieAwareHits: hits / 10,
     precisionAt10: overlap / top.size,
     recallAt10: overlap / best.length,

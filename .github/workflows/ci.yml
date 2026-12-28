@@ -55,3 +55,4 @@ jobs:
           node experiments/run.mjs _build/study-smoke --smoke
           node experiments/report.mjs _build/study-smoke _build/study-smoke/report
           python3 experiments/verify.py _build/study-smoke/report/accuracy.csv
+          python3 -B experiments/test_verify.py
