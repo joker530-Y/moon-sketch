@@ -1,5 +1,5 @@
 // Generated file, DON'T EDIT IT
-package "joker530-y/moon-sketch/cuckoo"
+package "joker530-Y/moon-sketch/cuckoo"
 
 import {
   "moonbitlang/core/debug",

@@ -1,11 +1,11 @@
 # Mooncakes 0.1.0 发布核对单
 
-候选模块为 `joker530-y/moon-sketch@0.1.0`，目标为公开发布。以下步骤由维护者按顺序进行。发布前核对 [MoonBit 命令说明](https://docs.moonbitlang.com/en/latest/toolchain/moon/commands.html) 与 [模块配置](https://docs.moonbitlang.com/en/latest/toolchain/moon/module.html)。
+候选模块为 `joker530-Y/moon-sketch@0.1.0`，目标为公开发布。以下步骤由维护者按顺序进行。发布前核对 [MoonBit 命令说明](https://docs.moonbitlang.com/en/latest/toolchain/moon/commands.html) 与 [模块配置](https://docs.moonbitlang.com/en/latest/toolchain/moon/module.html)。
 
 ## 预检
 
 1. 核实当前提交对应的 GitHub CI 通过，工作区干净。核对 moon.mod、moon_sketch.mbt、两个 README、examples/gateway/moon.mod 和 tools/check_consumer.py 的模块名与版本。只在受信任的开发环境执行登录，令牌不进入仓库或 CI 日志。
-2. 执行 `moon whoami`，未登录时使用 `moon login`。核实当前账号有目标命名空间的发布权限。检查 `moon view joker530-y/moon-sketch --versions` 是否已有相同版本。首次发布时查不到模块是可能的，不能据此认定命名空间可用。
+2. 执行 `moon whoami`，未登录时使用 `moon login`。核实当前账号有目标命名空间的发布权限。检查 `moon view joker530-Y/moon-sketch --versions` 是否已有相同版本。首次发布时查不到模块是可能的，不能据此认定命名空间可用。
 3. 执行 `moon fmt --check`、`moon info` 和 `git diff --exit-code`。在四后端分别运行 `moon check --deny-warn`、构建、测试和消费验证。可按 CI 中的命令逐项执行。
 4. 运行 `moon package --list` 和 `python3 tools/check_consumer.py`。ZIP 仅包含六个子包和根包的源码、测试、接口文件、模块及包配置、中英文说明和 LICENSE。任何额外数据、凭据、外部项目资料或缺失的许可文件均需在发布前处理。
 5. 运行 `moon publish --dry-run` 检查注册表权限。核实 Apache-2.0 许可声明、版权信息和本次提交涉及的第三方材料来源。如果引入新依赖或第三方代码，另行核对其许可及署名要求。
@@ -14,7 +14,7 @@
 ## 发布后
 
 ```bash
-moon view joker530-y/moon-sketch@0.1.0
+moon view joker530-Y/moon-sketch@0.1.0
 python3 tools/check_consumer.py --registry
 python3 tools/check_consumer.py --registry --target wasm
 python3 tools/check_consumer.py --registry --target wasm-gc

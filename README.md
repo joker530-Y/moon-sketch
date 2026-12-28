@@ -69,7 +69,7 @@ moon run cmd/bench --target wasm --release
 ```moonbit
 name = "example/analytics"
 import {
-  "joker530-y/moon-sketch@0.1.0",
+  "joker530-Y/moon-sketch@0.1.0",
 }
 ```
 
@@ -77,11 +77,11 @@ import {
 
 ```moonbit
 import {
-  "joker530-y/moon-sketch/bloom",
-  "joker530-y/moon-sketch/cms",
-  "joker530-y/moon-sketch/cuckoo",
-  "joker530-y/moon-sketch/hll",
-  "joker530-y/moon-sketch/tdigest",
+  "joker530-Y/moon-sketch/bloom",
+  "joker530-Y/moon-sketch/cms",
+  "joker530-Y/moon-sketch/cuckoo",
+  "joker530-Y/moon-sketch/hll",
+  "joker530-Y/moon-sketch/tdigest",
   "moonbitlang/core/json",
 }
 
@@ -141,11 +141,11 @@ moon run .
 
 ### 从 Mooncakes 安装
 
-候选版本为 `joker530-y/moon-sketch@0.1.0`。在 [Mooncakes](https://mooncakes.io/) 可查到该版本后，从已有消费方模块目录执行以下命令，再按需导入上面的子包。公开版本尚不可用时，请使用本地源码或下方 ZIP 验证方式。
+候选版本为 `joker530-Y/moon-sketch@0.1.0`。在 [Mooncakes](https://mooncakes.io/) 可查到该版本后，从已有消费方模块目录执行以下命令，再按需导入上面的子包。公开版本尚不可用时，请使用本地源码或下方 ZIP 验证方式。
 
 ```bash
-moon view joker530-y/moon-sketch@0.1.0
-moon add joker530-y/moon-sketch@0.1.0
+moon view joker530-Y/moon-sketch@0.1.0
+moon add joker530-Y/moon-sketch@0.1.0
 moon check --deny-warn
 ```
 

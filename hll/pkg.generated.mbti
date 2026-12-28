@@ -1,5 +1,5 @@
 // Generated file, DON'T EDIT IT
-package "joker530-y/moon-sketch/hll"
+package "joker530-Y/moon-sketch/hll"
 
 import {
   "moonbitlang/core/debug",

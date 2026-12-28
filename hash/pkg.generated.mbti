@@ -1,5 +1,5 @@
 // Generated file, DON'T EDIT IT
-package "joker530-y/moon-sketch/hash"
+package "joker530-Y/moon-sketch/hash"
 
 import {
   "moonbitlang/core/buffer",

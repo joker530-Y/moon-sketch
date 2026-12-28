@@ -34,14 +34,14 @@ Bloom and HLL merges are idempotent. Replaying a CMS or t-digest snapshot adds i
 
 ## Use a local checkout
 
-Create an `app/` directory next to the cloned `moon-sketch/` directory. Put these three files in it. Once the module is published under this name on [Mooncakes](https://mooncakes.io/), you can instead run `moon add joker530-y/moon-sketch@0.1.0` in your own module and import the packages you need.
+Create an `app/` directory next to the cloned `moon-sketch/` directory. Put these three files in it. Once the module is published under this name on [Mooncakes](https://mooncakes.io/), you can instead run `moon add joker530-Y/moon-sketch@0.1.0` in your own module and import the packages you need.
 
 **`app/moon.mod`**
 
 ```moonbit
 name = "example/analytics"
 import {
-  "joker530-y/moon-sketch@0.1.0",
+  "joker530-Y/moon-sketch@0.1.0",
 }
 ```
 
@@ -49,11 +49,11 @@ import {
 
 ```moonbit
 import {
-  "joker530-y/moon-sketch/bloom",
-  "joker530-y/moon-sketch/cms",
-  "joker530-y/moon-sketch/cuckoo",
-  "joker530-y/moon-sketch/hll",
-  "joker530-y/moon-sketch/tdigest",
+  "joker530-Y/moon-sketch/bloom",
+  "joker530-Y/moon-sketch/cms",
+  "joker530-Y/moon-sketch/cuckoo",
+  "joker530-Y/moon-sketch/hll",
+  "joker530-Y/moon-sketch/tdigest",
   "moonbitlang/core/json",
 }
 
@@ -125,7 +125,7 @@ The default check builds a ZIP with `moon package`, validates its contents, unpa
 
 For a single window, feed one JSON object per line with a normalized route template, anonymous visitor ID, integer HTTP status and nonnegative duration in milliseconds. See the [gateway example](https://github.com/joker530-Y/moon-sketch/blob/main/examples/gateway/README.md). The report includes exact request, 5xx, over-250-ms and rejected counts, plus estimated visitor count, top routes, P95 and P99. No raw URLs or personal identifiers should enter the stream.
 
-After `moon view joker530-y/moon-sketch@0.1.0` confirms availability, run `python3 tools/check_consumer.py --registry` to exercise `moon add` without a workspace override.
+After `moon view joker530-Y/moon-sketch@0.1.0` confirms availability, run `python3 tools/check_consumer.py --registry` to exercise `moon add` without a workspace override.
 
 ## Snapshots
 

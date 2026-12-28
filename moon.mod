@@ -1,4 +1,4 @@
-name = "joker530-y/moon-sketch"
+name = "joker530-Y/moon-sketch"
 
 version = "0.1.0"
 

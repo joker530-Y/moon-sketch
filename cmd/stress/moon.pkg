@@ -1,5 +1,5 @@
 import {
-  "joker530-y/moon-sketch/tdigest",
+  "joker530-Y/moon-sketch/tdigest",
 }
 
 pkgtype(kind: "executable")

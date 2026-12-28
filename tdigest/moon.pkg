@@ -1,5 +1,5 @@
 import {
-  "joker530-y/moon-sketch/hash",
+  "joker530-Y/moon-sketch/hash",
   "moonbitlang/core/buffer",
   "moonbitlang/core/math",
 }

@@ -1,8 +1,8 @@
 import {
-  "joker530-y/moon-sketch/bloom",
-  "joker530-y/moon-sketch/cms",
-  "joker530-y/moon-sketch/hll",
-  "joker530-y/moon-sketch/cuckoo",
-  "joker530-y/moon-sketch/tdigest",
+  "joker530-Y/moon-sketch/bloom",
+  "joker530-Y/moon-sketch/cms",
+  "joker530-Y/moon-sketch/hll",
+  "joker530-Y/moon-sketch/cuckoo",
+  "joker530-Y/moon-sketch/tdigest",
   "moonbitlang/core/json",
 } for "test"

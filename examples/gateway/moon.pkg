@@ -1,7 +1,7 @@
 import {
-  "joker530-y/moon-sketch/hll",
-  "joker530-y/moon-sketch/cms",
-  "joker530-y/moon-sketch/tdigest",
+  "joker530-Y/moon-sketch/hll",
+  "joker530-Y/moon-sketch/cms",
+  "joker530-Y/moon-sketch/tdigest",
 }
 
 pkgtype(kind: "foreign_library")
