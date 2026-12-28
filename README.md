@@ -7,7 +7,7 @@
 **纯 MoonBit 概率数据结构与流式统计算法库**  
 *Pure MoonBit Probabilistic Data Structures & Streaming Analytics Library*
 
-`moon-sketch` 是一个零外部依赖、四后端（Native / Wasm / Wasm-GC / JS）通用的纯 MoonBit 概率数据结构库，旨在补齐 MoonBit 生态在大规模数据去重、频次统计、成员判定与尾部延迟分位数估算领域的空白。
+`moon-sketch` 是一个零外部依赖、四后端（Native / Wasm / Wasm-GC / JS）通用的纯 MoonBit 概率数据结构库，提供成员判定、基数、频次和尾延迟估计，统一二进制与 JSON 快照接口。
 
 ---
 
@@ -284,6 +284,8 @@ Events processed: 20000 (2 shards)
 - **统计口径**。载荷仅计键、数组元素、位图、指纹、寄存器、计数器或合并后的质心，不含容器开销、空闲容量和排序工作区。快照大小取 `to_bytes().length()`，含格式头。表中未测量进程峰值内存或吞吐量。
 
 ## 百万级独立实验
+
+[P3.2 同生态对照](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/peers/README.md) 在 Native 和 JS 上比较四个项目。百万个不同字符串、4096 个寄存器时，开发版 HLL 的绝对相对误差中位数为 0.5171%。相同表尺寸下四个 CMS 的平均计数误差相近，开发版 Native 写入更快，JS 写入低于 Kit 和 Frequency。报告列出配置、实际内存、快照迁移和未覆盖的负载。
 
 [开发版与 Mooncakes 0.1.0 的实测对照](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/robust/results.md) 覆盖极小权重、连续双峰、重复值和小容量 Bloom。开发版在 36 组双峰输入中的最大 P90 绝对误差为 0.000216 以内。下列历史实验使用各自标注的基线。
 

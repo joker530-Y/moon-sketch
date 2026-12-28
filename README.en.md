@@ -153,6 +153,8 @@ Upgrade readers before writers. The JSON envelope preserves the binary version. 
 
 ## Read the benchmark
 
+[Four MoonBit projects compared](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/peers/README.md) covers CMS, HLL and quantiles on Native and JS. With equal CMS dimensions the four implementations showed similar mean count errors. This development build had the highest Native CMS write throughput, while Kit and Frequency wrote faster on JS. See the report for workload limits, memory measurements and snapshot compatibility.
+
 [Development build versus Mooncakes 0.1.0](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/robust/results.md) covers tiny weights, contaminated bimodal streams, dominant ties, Bloom false positives and throughput. These fixes are not in the published package.
 
 The [benchmark](https://github.com/joker530-Y/moon-sketch/blob/main/cmd/bench/main.mbt) compares filters and HLL with a set of 10,000 UInt64 keys, CMS with a dense frequency array, and four merged t-digests with 100,000 sorted Pareto samples. The two filters report false positives over 100,000 absent keys. Other rows report absolute relative error. Byte counts exclude allocator overhead, spare capacity and temporary buffers.
