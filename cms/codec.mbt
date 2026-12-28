@@ -2,7 +2,7 @@
 const CMS_MAGIC : String = "MCMS"
 
 ///|
-const CMS_VERSION : Int32 = 1
+const CMS_VERSION : Int32 = 2
 
 ///|
 /// Merges `other` into `self` by element-wise addition of counters.
@@ -11,6 +11,9 @@ pub fn CountMinSketch::merge(
   self : CountMinSketch,
   other : CountMinSketch,
 ) -> Unit raise CmsError {
+  if self.version != other.version {
+    raise InvalidParameter("incompatible CMS hash versions")
+  }
   if self.width != other.width || self.depth != other.depth {
     raise DimensionMismatch(
       expected_width=self.width,
@@ -32,7 +35,7 @@ pub fn CountMinSketch::merge(
 pub fn CountMinSketch::to_bytes(self : CountMinSketch) -> Bytes {
   let len = self.table.length()
   let buf = @buffer.Buffer(capacity=21 + len * 8)
-  @hash.write_header(buf, CMS_MAGIC, CMS_VERSION)
+  @hash.write_header(buf, CMS_MAGIC, self.version)
   @hash.write_u32_le(buf, self.width.reinterpret_as_uint())
   @hash.write_u32_le(buf, self.depth.reinterpret_as_uint())
   @hash.write_u64_le(buf, self.total)
@@ -47,7 +50,8 @@ pub fn CountMinSketch::to_bytes(self : CountMinSketch) -> Bytes {
 pub fn CountMinSketch::from_bytes(
   data : Bytes,
 ) -> CountMinSketch raise CmsError {
-  let mut off = @hash.check_header(data, CMS_MAGIC, CMS_VERSION) catch {
+  let version = if data.length() >= 5 && data[4] == 1 { 1 } else { CMS_VERSION }
+  let mut off = @hash.check_header(data, CMS_MAGIC, version) catch {
     e => raise SerializationError(e.to_string())
   }
   let width = (@hash.read_u32_le(data, off) catch {
@@ -78,5 +82,5 @@ pub fn CountMinSketch::from_bytes(
     }
     off += 8
   }
-  { width, depth, table, total, }
+  { version, width, depth, table, total, }
 }

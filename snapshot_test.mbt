@@ -57,7 +57,7 @@ test "cms rejects all truncated prefixes and trailing bytes" {
 ///|
 test "cms rejects unsupported version and invalid dimensions" {
   let raw = @cms.CountMinSketch::new(7, 2).to_bytes()
-  assert_true(cms_rejects(changed(raw, 4, 2)))
+  assert_true(cms_rejects(changed(raw, 4, 3)))
   for offset in [5, 9] {
     assert_true(cms_rejects(changed(raw, offset, 0)))
   }
