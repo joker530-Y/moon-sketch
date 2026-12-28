@@ -17,6 +17,9 @@ priv struct Centroid {
 /// Weighted streaming quantiles. Larger compression retains more centroids.
 struct TDigest {
   compression : Double
+  // Old bytes do not distinguish P2.2 mid-ranks from P2.2.1 gaps.
+  mut wire : Int32
+  p221_gaps : Bool
   mut frequencies : Bool
   mut points : Array[Centroid]
   mut pending : Int32
@@ -34,6 +37,8 @@ pub fn TDigest::new(
   }
   {
     compression,
+    wire: 3,
+    p221_gaps: false,
     frequencies: true,
     points: [],
     pending: 0,
@@ -45,6 +50,7 @@ pub fn TDigest::new(
 
 ///|
 pub fn TDigest::clear(self : TDigest) -> Unit {
+  self.wire = 3
   self.frequencies = true
   self.points = []
   self.pending = 0
@@ -85,6 +91,7 @@ pub fn TDigest::add(
       "expected finite value, positive weight and finite total",
     )
   }
+  self.wire = 3
   if self.total == 0.0 || value < self.low {
     self.low = value
   }
@@ -165,15 +172,18 @@ fn limit(left : Double, delta : Double) -> Double {
 // Scale before subtracting so opposite finite endpoints cannot overflow.
 fn TDigest::gap_before(self : TDigest, i : Int32) -> Bool {
   let n = self.points.length()
-  if i == 0 || n < 4 {
+  if i == 0 || n < 4 || (self.wire < 3 && !self.p221_gaps) {
     return false
   }
   let a = self.points[i - 1].mean
   let b = self.points[i].mean
   let gap = b - a
   let trim = (n / 40).clamp(min=1, max=4)
-  let span = self.points[n - 1 - trim].mean * 0.05 -
-    self.points[trim].mean * 0.05
+  let span = if self.wire < 3 {
+    (self.high - self.low) * 0.05
+  } else {
+    self.points[n - 1 - trim].mean * 0.05 - self.points[trim].mean * 0.05
+  }
   if gap <= span {
     return false
   }
@@ -292,13 +302,15 @@ pub fn TDigest::quantile(
   // Keep sample counts unnormalized until the comparison. Summing w/total
   // can move an exact boundary to the other side of a point mass.
   let target = q * (self.total - 1.0)
+  let mut legacy_mass = 0.0
   let mut count = 0.0
   for i, c in self.points {
-    let mass = count / self.total
+    let mass = if self.wire < 3 { legacy_mass } else { count / self.total }
     count += c.weight
     // At an empty interval the last left sample and first right sample
     // define one type-7 step, even when an anchor represents repetitions.
-    if target >= count - 1.0 &&
+    if self.wire == 3 &&
+      target >= count - 1.0 &&
       target <= count &&
       i + 1 < self.points.length() &&
       c.weight >= 1.0 &&
@@ -315,6 +327,14 @@ pub fn TDigest::quantile(
     let left = if c.atom { mass } else { mid }
     if q <= left {
       if self.gap_before(i) {
+        if self.wire < 3 &&
+          self.total > 1.0 &&
+          !c.atom &&
+          !self.points[i - 1].atom &&
+          self.points[i - 1].weight >= 1.0 &&
+          c.weight >= 1.0 {
+          return interpolate(value, c.mean, target - (mass * self.total - 1.0))
+        }
         return if q < mass { value } else { c.mean }
       }
       return interpolate(value, c.mean, (q - rank) / (left - rank))
@@ -324,6 +344,7 @@ pub fn TDigest::quantile(
       return c.mean
     }
     value = c.mean
+    legacy_mass += w
   }
   interpolate(value, self.high, (q - rank) / (1.0 - rank))
 }
@@ -416,6 +437,7 @@ pub fn TDigest::merge(
   if !total.is_finite() {
     raise InvalidParameter("merged weight overflow")
   }
+  self.wire = 3
   if self.total == 0.0 || other.low < self.low {
     self.low = other.low
   }

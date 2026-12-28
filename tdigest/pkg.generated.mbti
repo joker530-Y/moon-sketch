@@ -23,8 +23,8 @@ pub fn TDigest::cdf(Self, Double) -> Double raise TDigestError
 pub fn TDigest::centroid_count(Self) -> Int32
 pub fn TDigest::clear(Self) -> Unit
 pub fn TDigest::compress(Self) -> Unit
-pub fn TDigest::from_bytes(Bytes) -> Self raise TDigestError
-pub fn TDigest::from_json(@json.Json) -> Self raise TDigestError
+pub fn TDigest::from_bytes(Bytes, p221_gaps? : Bool) -> Self raise TDigestError
+pub fn TDigest::from_json(@json.Json, p221_gaps? : Bool) -> Self raise TDigestError
 pub fn TDigest::max(Self) -> Double raise TDigestError
 pub fn TDigest::memory_bytes(Self) -> Int32
 pub fn TDigest::merge(Self, Self) -> Unit raise TDigestError

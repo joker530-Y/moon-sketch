@@ -2,12 +2,14 @@
 /// MTDG: magic, version, four little-endian f64s (compression, total,
 /// min, max), u32 count, then sorted (mean, weight) f64 pairs.
 /// v2 appends a histogram mode byte and one point-mass flag per pair.
-/// Plain compressed summaries retain the original v1 encoding.
+/// v3 uses the tagged layout with gap-aware compressed interpolation.
+/// Unmodified legacy snapshots retain their original encoding.
 pub fn TDigest::to_bytes(self : TDigest) -> Bytes {
   self.compress()
   let buf = @buffer.Buffer()
-  let tagged = self.frequencies || self.points.any(fn(c) { c.atom })
-  @hash.write_header(buf, "MTDG", if tagged { 2 } else { 1 })
+  let version = if self.wire == 3 && self.frequencies { 2 } else { self.wire }
+  let tagged = version >= 2
+  @hash.write_header(buf, "MTDG", version)
   @hash.write_f64_le(buf, self.compression)
   @hash.write_f64_le(buf, self.total)
   @hash.write_f64_le(buf, self.low)
@@ -39,9 +41,18 @@ fn read_double(data : Bytes, offset : Int32) -> Double raise TDigestError {
 
 ///|
 /// Reject malformed lengths before allocating centroid storage.
-pub fn TDigest::from_bytes(data : Bytes) -> TDigest raise TDigestError {
-  let tagged = data.length() >= 5 && data[4] == 2
-  let off = @hash.check_header(data, "MTDG", if tagged { 2 } else { 1 }) catch {
+/// Set p221_gaps only for snapshots known to use P2.2.1 interpolation.
+pub fn TDigest::from_bytes(
+  data : Bytes,
+  p221_gaps~ : Bool = false,
+) -> TDigest raise TDigestError {
+  let wire = if data.length() >= 5 && (data[4] == 2 || data[4] == 3) {
+    data[4].to_int()
+  } else {
+    1
+  }
+  let tagged = wire >= 2
+  let off = @hash.check_header(data, "MTDG", wire) catch {
     e => raise SerializationError(e.to_string())
   }
   let compression = read_double(data, off)
@@ -64,7 +75,8 @@ pub fn TDigest::from_bytes(data : Bytes) -> TDigest raise TDigestError {
     raise SerializationError("invalid histogram flag")
   }
   let frequencies = tagged && data[flags] == 1
-  if compression < 10.0 ||
+  if (wire == 3 && frequencies) ||
+    compression < 10.0 ||
     low > high ||
     total < 0.0 ||
     (count == 0U) != (total == 0.0) ||
@@ -108,5 +120,15 @@ pub fn TDigest::from_bytes(data : Bytes) -> TDigest raise TDigestError {
     ) {
     raise SerializationError("invalid frequency metadata")
   }
-  { frequencies, compression, total, low, high, points, pending: 0, }
+  {
+    wire,
+    p221_gaps,
+    frequencies,
+    compression,
+    total,
+    low,
+    high,
+    points,
+    pending: 0,
+  }
 }

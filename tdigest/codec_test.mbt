@@ -83,3 +83,40 @@ test "invalid v2 histogram and point flags fail closed" {
   bad[bad.length() - 1] = 0
   assert_true(rejected(Bytes::from_array(bad)))
 }
+
+///|
+test "frozen MTDG v1 and v2 preserve mid-ranks across large gaps" {
+  let v1 = Bytes::from_array([
+    77, 84, 68, 71, 1, 0, 0, 0, 0, 0, 0, 89, 64, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 64, 89, 64, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 224, 63, 0, 0, 0, 0, 0, 0, 240, 63, 0, 0, 0, 0, 0, 0, 224,
+    63, 0, 0, 0, 0, 0, 0, 89, 64, 0, 0, 0, 0, 0, 0, 224, 63, 0, 0, 0, 0, 0, 64, 89,
+    64, 0, 0, 0, 0, 0, 0, 224, 63,
+  ])
+  let v2 = v1.to_array()
+  v2[4] = 2
+  for _ in 0..<5 {
+    v2.push(0)
+  }
+  for raw in [v1, Bytes::from_array(v2)] {
+    let d = @tdigest.TDigest::from_bytes(raw)
+    let prior = @tdigest.TDigest::from_json(d.to_json(), p221_gaps=true)
+    assert_eq(prior.quantile(0.45), 1.0)
+    assert_eq(prior.cdf(10.0), 0.5)
+    assert_eq(prior.to_bytes(), raw)
+    prior.add(102.0, weight=0.5)
+    let upgraded = prior.to_bytes()
+    assert_eq(upgraded[4], b'\x03')
+    let restored = @tdigest.TDigest::from_bytes(upgraded)
+    assert_eq(restored.quantile(0.45), prior.quantile(0.45))
+    assert_eq(restored.to_bytes(), upgraded)
+    let bad = upgraded.to_array()
+    bad[41 + 16 * 5] = 1
+    assert_true(rejected(Bytes::from_array(bad)))
+    for s in [d, @tdigest.TDigest::from_json(d.to_json())] {
+      assert_true((s.quantile(0.45) - 30.7).abs() < 1.0e-10)
+      assert_true((s.cdf(10.0) - 0.3977272727272727).abs() < 1.0e-10)
+      assert_eq(s.to_bytes(), raw)
+    }
+  }
+}
