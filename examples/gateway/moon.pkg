@@ -1,0 +1,11 @@
+import {
+  "joker530-y/moon-sketch/hll",
+  "joker530-y/moon-sketch/cms",
+  "joker530-y/moon-sketch/tdigest",
+}
+
+pkgtype(kind: "foreign_library")
+
+options(
+  link: { "js": { "format": "esm" } },
+)
