@@ -3,6 +3,7 @@
 pub suberror TDigestError {
   InvalidParameter(String)
   EmptyDigest
+  SerializationError(String)
 }
 
 ///|
@@ -124,10 +125,19 @@ fn interpolate(a : Double, b : Double, t : Double) -> Double {
 fn limit(left : Double, delta : Double) -> Double {
   let angle = @math.asin(2.0 * left.clamp(min=0.0, max=1.0) - 1.0) +
     2.0 * @math.PI / delta
-  if angle >= @math.PI / 2.0 {
+  let k1 = if angle >= @math.PI / 2.0 {
     1.0
   } else {
     (@math.sin(angle) + 1.0) / 2.0
+  }
+  // Also bound the fraction of remaining tail mass in one centroid.
+  // The floor keeps the number of intervals finite at both endpoints.
+  let tail = if left < 0.5 { left } else { 1.0 - left }
+  let cap = left + (tail + 1.0 / (delta * delta)) * 20.0 / delta
+  if cap < k1 {
+    cap
+  } else {
+    k1
   }
 }
 
@@ -254,4 +264,33 @@ pub fn TDigest::cdf(self : TDigest, x : Double) -> Double raise TDigestError {
     mass += w
   }
   interpolate(rank, 1.0, fraction(x, value, self.high)).clamp(min=0.0, max=1.0)
+}
+
+///|
+/// Combine summaries at the receiver's compression, preserving the source.
+/// Merging is approximate and order dependent. Self-merge doubles the mass.
+pub fn TDigest::merge(
+  self : TDigest,
+  other : TDigest,
+) -> Unit raise TDigestError {
+  if other.total == 0.0 {
+    return
+  }
+  let total = self.total + other.total
+  if !total.is_finite() {
+    raise InvalidParameter("merged weight overflow")
+  }
+  if self.total == 0.0 || other.low < self.low {
+    self.low = other.low
+  }
+  if self.total == 0.0 || other.high > self.high {
+    self.high = other.high
+  }
+  let n = other.points.length()
+  for i in 0..<n {
+    self.points.push(other.points[i])
+  }
+  self.total = total
+  self.pending += n
+  self.compress()
 }

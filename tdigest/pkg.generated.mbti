@@ -12,6 +12,7 @@ import {
 pub suberror TDigestError {
   InvalidParameter(String)
   EmptyDigest
+  SerializationError(String)
 }
 
 // Types and methods
@@ -21,11 +22,14 @@ pub fn TDigest::cdf(Self, Double) -> Double raise TDigestError
 pub fn TDigest::centroid_count(Self) -> Int32
 pub fn TDigest::clear(Self) -> Unit
 pub fn TDigest::compress(Self) -> Unit
+pub fn TDigest::from_bytes(Bytes) -> Self raise TDigestError
 pub fn TDigest::max(Self) -> Double raise TDigestError
 pub fn TDigest::memory_bytes(Self) -> Int32
+pub fn TDigest::merge(Self, Self) -> Unit raise TDigestError
 pub fn TDigest::min(Self) -> Double raise TDigestError
 pub fn TDigest::new(compression? : Double) -> Self raise TDigestError
 pub fn TDigest::quantile(Self, Double) -> Double raise TDigestError
+pub fn TDigest::to_bytes(Self) -> Bytes
 pub fn TDigest::total_weight(Self) -> Double
 
 // Type aliases
