@@ -327,8 +327,12 @@ pub fn TDigest::quantile(
       before += c.weight
     }
   }
-  if self.wire < 3 {
-    return self.legacy_quantile(q)
+  // Below twice the smallest normal double even the midpoint can
+  // underflow. Normalize first while retaining raw counts at ordinary scales.
+  if self.wire < 3 ||
+    self.total < 4.450147717014403e-308 ||
+    q * self.total == 0.0 {
+    return self.normalized_quantile(q)
   }
   let position = q * self.total
   let mut rank = 0.0
@@ -383,7 +387,7 @@ pub fn TDigest::quantile(
 
 ///|
 // Preserve the normalized accumulation order of the original reader.
-fn TDigest::legacy_quantile(self : TDigest, q : Double) -> Double {
+fn TDigest::normalized_quantile(self : TDigest, q : Double) -> Double {
   let mut rank = 0.0
   let mut value = self.low
   let target = q * (self.total - 1.0)
