@@ -46,7 +46,7 @@ cd moon-sketch
 # 静态检查（零警告）
 moon check --deny-warn
 
-# 运行全部单元测试（103 passed, 0 failed）
+# 运行全部单元测试（111 passed, 0 failed）
 moon test
 
 # 运行端到端流式分析 Demo
@@ -253,11 +253,17 @@ Events processed: 20000 (2 shards)
 
 ## 百万级独立实验
 
-[实验方法与复现命令](experiments/README.md) · [三档结果](experiments/results/results.md) · [性能 CSV](experiments/results/performance.csv) · [精度 CSV](experiments/results/accuracy.csv)
+[复现命令](experiments/README.md) · [优化前后对照](experiments/optimized/comparison.md) · [三档结果](experiments/optimized/results.md) · [原始基线](experiments/results/results.md)
 
-在 Windows x64、i7-14650HX、Node.js 26.13.1 上运行 MoonBit JS Release。每个规模和实现用 5 个独立进程测量。百万条事件下，t-digest 写入中位数为 848 万条/秒，GC 后留存增量约 25 KiB，进程峰值 RSS 52.7 MiB。精确数组写入并排序为 967 万条/秒，留存约 7.63 MiB，峰值 RSS 53.1 MiB。
+在 Windows x64、i7-14650HX、Node.js 26.13.1 上交替运行两版 JS Release。百万条事件下，四轮配对写入吞吐量的中位倍数为 Bloom 2.57×、HLL 1.76×、默认 CMS 1.47×、t-digest 1.00×。Bloom 进程峰值 RSS 中位数从 162.9 降到 112.9 MiB。RSS 包含运行时和临时分配。
 
-多分布测试显示了适用边界。百万条 Pareto 数据的 P99.9 最大相对误差为 1.68%。连续双峰分布中，一次 P90 估计为 520.73，精确值仅 10.90，秩误差却只有 0.0102 个百分点。评估延迟告警时应同时检查分位值和秩。以上数据仅代表本次 JS 实验。
+独立脚本复核了 45 组数据的 675 条分位数结果。百万级连续双峰的 P90 最大相对误差从 4677.35% 降到 0.0004%。算法保留明显间隙两侧的观测点，减少跨峰插值。间隙识别依赖启发式规则，其他分布仍需单独评估，例如 Pareto 的 P99.9 最大相对误差仍为 1.68%。
+
+### 为高基数频次统计配置 CMS
+
+用 `@cms.CountMinSketch::new(65536, 4, compact=true)` 将 512 KiB 常规计数载荷分给四倍列数。百万条均匀和 Zipf 输入的逐键求和高估中位数分别从 154.09% 降到 7.93%、从 13.57% 降到 0.45%。同宽压缩只节约空间，增加宽度才减少碰撞。
+
+默认仍用 UInt64 计数。紧凑模式在单元达到 65535 时另存完整计数，溢出项会额外占用内存。快照保留完整计数，四倍宽度会使快照增至约四倍。恢复时在 `from_bytes` 或 `from_json` 上重新指定 `compact=true` 即可使用紧凑布局。
 
 ## 跨后端验证
 

@@ -132,7 +132,7 @@ On the reference workload, the merged digest used 1,887 bytes of centroid data v
 
 ## Million-event study
 
-The [results](experiments/results/results.md) cover 10k, 100k and 1M events. See the [method](experiments/README.md), [timing and memory data](experiments/results/performance.csv) and [accuracy data](experiments/results/accuracy.csv). Run from the repository root with Node.js 22.7+ and Python 3.10+.
+The [comparison with the original baseline](experiments/optimized/comparison.md) and [results](experiments/optimized/results.md) cover 10k, 100k and 1M events. See the [method](experiments/README.md), [timing and memory data](experiments/optimized/performance.csv) and [accuracy data](experiments/optimized/accuracy.csv). Run from the repository root with Node.js 22.7+ and Python 3.10+.
 
 ```bash
 moon build cmd/study --target js --release
@@ -141,9 +141,15 @@ node experiments/report.mjs _build/study _build/study/report
 python3 experiments/verify.py _build/study/report/accuracy.csv
 ```
 
-On Windows x64 with Node.js 26.13.1, the median over five isolated JS Release runs was 8.48 million inserts/s for t-digest. Retained heap plus external memory grew by 25 KiB versus 7.63 MiB for a sorted Float64Array. Process peak RSS through ingestion was similar at 52.7 and 53.1 MiB. These numbers include runtime effects and do not describe Native or Wasm performance.
+Four paired JS Release trials on Windows x64 with Node.js 26.13.1 alternated the order of the two builds. At one million events, median insert throughput ratios were 2.57× for Bloom, 1.76× for HLL, 1.47× for default CMS and 1.00× for t-digest. Bloom median process peak RSS fell from 162.9 to 112.9 MiB, including runtime overhead.
 
-The independent Python check reconstructs 45 datasets and verifies 675 quantile rows. At one million events, the largest observed Pareto P99.9 relative error was 1.68%. On a continuous bimodal sample, a P90 estimate of 520.73 had only 0.0102 percentage points of rank error despite the exact value being 10.90. Check both metrics near gaps in the distribution.
+Python independently checks 675 quantile rows across 45 datasets. Preserving observations around large gaps reduced the largest observed million-event bimodal P90 relative error from 4677.35% to 0.0004%. Gap detection is heuristic. Pareto P99.9 maximum relative error stayed at 1.68%.
+
+### CMS for high-cardinality streams
+
+With `@cms.CountMinSketch::new(65536, 4, compact=true)`, the same 512 KiB base counter budget supports four times the default-layout baseline width of 16384. Median summed excess divided by event count fell from 154.09% to 7.93% on uniform input and from 13.57% to 0.45% on Zipf input. Only widening the table reduces collisions.
+
+Compact cells spill to a separate UInt64 map at 65535, which costs extra memory. Snapshots retain full counts and grow roughly fourfold at this width. Pass `compact=true` again to `from_bytes` or `from_json` to restore compact storage. The default layout still uses UInt64 cells.
 
 ## License
 
