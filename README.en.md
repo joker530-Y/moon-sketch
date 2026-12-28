@@ -34,7 +34,7 @@ Bloom and HLL merges are idempotent. Replaying a CMS or t-digest snapshot adds i
 
 ## Use a local checkout
 
-Create an `app/` directory next to the cloned `moon-sketch/` directory. Put these three files in it. Once the module is published under this name on [Mooncakes](https://mooncakes.io/), you can instead run `moon add joker530-y/moon-sketch` in your own module and import the packages you need.
+Create an `app/` directory next to the cloned `moon-sketch/` directory. Put these three files in it. Once the module is published under this name on [Mooncakes](https://mooncakes.io/), you can instead run `moon add joker530-y/moon-sketch@0.1.0` in your own module and import the packages you need.
 
 **`app/moon.mod`**
 
@@ -111,6 +111,22 @@ Expected output shows estimated unique users, the most frequent endpoint and the
 117.44999999999997
 ```
 
+## Packaged consumer and HTTP gateway
+
+From the GitHub checkout, use Git, Python 3.10+ and Node.js 22.7+ to run the independent consumers. The library itself only needs the MoonBit standard library.
+
+```bash
+python3 tools/check_consumer.py
+python3 tools/check_consumer.py --target wasm
+python3 tools/check_consumer.py --stdin < examples/gateway/sample.jsonl
+```
+
+The default check builds a ZIP with `moon package`, validates its contents, unpacks it outside the repository and runs the README example. On JS it also sends 200 requests to a loopback HTTP service and checks the window metrics. The ZIP omits development commands, experiments, tools and examples.
+
+For a single window, feed one JSON object per line with a normalized route template, anonymous visitor ID, integer HTTP status and nonnegative duration in milliseconds. See the [gateway example](https://github.com/joker530-Y/moon-sketch/blob/main/examples/gateway/README.md). The report includes exact request, 5xx, over-250-ms and rejected counts, plus estimated visitor count, top routes, P95 and P99. No raw URLs or personal identifiers should enter the stream.
+
+After `moon view joker530-y/moon-sketch@0.1.0` confirms availability, run `python3 tools/check_consumer.py --registry` to exercise `moon add` without a workspace override.
+
 ## Snapshots
 
 Each sketch supports `to_bytes()` and `Type::from_bytes(data)`. For JSON transport use `to_json()` and `Type::from_json(value)` as shown above. The JSON object stores the versioned binary snapshot in a Base64 string under `base64`. This preserves 64-bit counters across JavaScript boundaries. Invalid envelopes or incompatible binary headers raise `SerializationError`. There is no checksum.
@@ -127,13 +143,13 @@ Upgrade readers before writers. The JSON envelope preserves the binary version. 
 
 ## Read the benchmark
 
-The [benchmark](./cmd/bench/main.mbt) compares filters and HLL with a set of 10,000 UInt64 keys, CMS with a dense frequency array, and four merged t-digests with 100,000 sorted Pareto samples. The two filters report false positives over 100,000 absent keys. Other rows report absolute relative error. Byte counts exclude allocator overhead, spare capacity and temporary buffers.
+The [benchmark](https://github.com/joker530-Y/moon-sketch/blob/main/cmd/bench/main.mbt) compares filters and HLL with a set of 10,000 UInt64 keys, CMS with a dense frequency array, and four merged t-digests with 100,000 sorted Pareto samples. The two filters report false positives over 100,000 absent keys. Other rows report absolute relative error. Byte counts exclude allocator overhead, spare capacity and temporary buffers.
 
 On the reference workload, the merged digest used 1,887 bytes of centroid data versus 800,000 bytes of sorted values. P99 relative error was 0.085%. The CMS sum over all keys overestimated the total by 112.83% at width 1,024 and 8.29% at width 4,096. Both widths recovered the hottest key count exactly. These results depend on the workload. See the [full measurements](./README.md#精度与存储基准).
 
 ## Million-event study
 
-The [P2.2.2 comparison](experiments/review/comparison.md), [ten paired trials](experiments/review/trials.md) and [results](experiments/review/results.md) cover accuracy and JS performance. See the [method](experiments/README.md), [raw measurements](experiments/review/performance.csv) and [accuracy data](experiments/review/accuracy.csv). Run from the repository root with Node.js 22.7+ and Python 3.10+.
+The [P2.2.2 comparison](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/review/comparison.md), [ten paired trials](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/review/trials.md) and [results](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/review/results.md) cover accuracy and JS performance. See the [method](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/README.md), [raw measurements](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/review/performance.csv) and [accuracy data](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/review/accuracy.csv). Run from the repository root with Node.js 22.7+ and Python 3.10+.
 
 ```bash
 moon build cmd/study --target js --release
@@ -144,11 +160,11 @@ python3 experiments/verify.py _build/study/report/accuracy.csv
 
 With a single extreme outlier in a million-event bimodal stream, P90 changed from 386.410 to 10.89978 against an exact 10.90000. When the low mode contained exactly 90% of the data, the maximum absolute error with integer weights fell from 891 to 0.00000666 across four orders. The gap heuristic can still miss overlapping modes or multiple extreme outliers.
 
-Python independently verifies 675 quantile and CDF error rows and 54 CMS and Top-K rows. The largest observed million-event Pareto P99.9 relative error fell from 1.68% to 0.65%. See the [earlier study](experiments/optimized/comparison.md) for the previous storage and hashing optimizations.
+Python independently verifies 675 quantile and CDF error rows and 54 CMS and Top-K rows. The largest observed million-event Pareto P99.9 relative error fell from 1.68% to 0.65%. See the [earlier study](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/optimized/comparison.md) for the previous storage and hashing optimizations.
 
 ### Repeated t-digest queries
 
-[Ten matched JS Release trials](experiments/queries/results.md) against P2.2.2 measured median throughput ratios of 2.61× for quantiles and 1.73× for CDF on a million-event Pareto stream. Alternating one write with one P99 query measured 1.00× at one million and 0.96× at 100k.
+[Ten matched JS Release trials](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/queries/results.md) against P2.2.2 measured median throughput ratios of 2.61× for quantiles and 1.73× for CDF on a million-event Pareto stream. Alternating one write with one P99 query measured 1.00× at one million and 0.96× at 100k.
 
 Compressed summaries with at least 16 centroids build separate prefix indexes on the second query of each kind. Legacy quantiles and exact histograms retain their original scans. Successful adds, nonempty merges and clears invalidate indexes. Snapshots omit them. Use `query_index_bytes()` for logical index bytes in addition to the centroid payload reported by `memory_bytes()`. The million-event sample used 920 bytes per index.
 

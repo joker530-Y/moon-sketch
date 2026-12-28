@@ -7,7 +7,7 @@
 **纯 MoonBit 概率数据结构与流式统计算法库**  
 *Pure MoonBit Probabilistic Data Structures & Streaming Analytics Library*
 
-`moon-sketch` 是一个零外部依赖、全后端（Native / Wasm / JS）通用的纯 MoonBit 概率数据结构库，旨在补齐 MoonBit 生态在大规模数据去重、频次统计、成员判定与尾部延迟分位数估算领域的空白。
+`moon-sketch` 是一个零外部依赖、四后端（Native / Wasm / Wasm-GC / JS）通用的纯 MoonBit 概率数据结构库，旨在补齐 MoonBit 生态在大规模数据去重、频次统计、成员判定与尾部延迟分位数估算领域的空白。
 
 ---
 
@@ -141,7 +141,26 @@ moon run .
 
 ### 从 Mooncakes 安装
 
-当前按源码接入。待模块以 `joker530-y/moon-sketch` 在 [Mooncakes](https://mooncakes.io/) 发布后，可在消费方模块目录执行 `moon add joker530-y/moon-sketch`，再按需引用上面的子包。发布前请勿依赖该命令完成安装。
+候选版本为 `joker530-y/moon-sketch@0.1.0`。在 [Mooncakes](https://mooncakes.io/) 可查到该版本后，从已有消费方模块目录执行以下命令，再按需导入上面的子包。公开版本尚不可用时，请使用本地源码或下方 ZIP 验证方式。
+
+```bash
+moon view joker530-y/moon-sketch@0.1.0
+moon add joker530-y/moon-sketch@0.1.0
+moon check --deny-warn
+```
+
+### HTTP 网关与独立消费验证
+
+从 GitHub 仓库根目录执行。验证脚本需要 Git、Python 3.10+ 和 Node.js 22.7+，Windows 可用 `python` 替代 `python3`。这些工具用于示例和验证，库本身仅使用 MoonBit 标准库。
+
+```bash
+python3 tools/check_consumer.py
+python3 tools/check_consumer.py --target wasm
+# 仅在正式发布后验证公共源安装
+python3 tools/check_consumer.py --registry
+```
+
+默认模式用 `moon package` 创建 ZIP，在独立临时工作区解压并运行中英文 README 的完整示例。JS 验证还会启动仅监听本机的 HTTP 服务，发送 200 个请求，实测 5xx、慢请求、访客数、热门路由、P95 和 P99。使用 `--stdin` 可回放匿名化的 JSONL 日志。详见[网关输入格式与使用说明](https://github.com/joker530-Y/moon-sketch/blob/main/examples/gateway/README.md)。仓库中的开发命令、实验数据、脚本和业务示例不随库 ZIP 分发。
 
 ## API 速查
 
@@ -230,7 +249,7 @@ Events processed: 20000 (2 shards)
 
 ## 精度与存储基准
 
-使用 MoonBit 0.1.20261218 在 Wasm 上运行 [cmd/bench](./cmd/bench/main.mbt)，下表保留最多四位小数。输入由整数序列生成，无需下载数据。将命令中的 `wasm` 换成 `wasm-gc`、`js` 或 `native` 可在其他后端复现。
+使用 MoonBit 0.1.20261218 在 Wasm 上运行 [cmd/bench](https://github.com/joker530-Y/moon-sketch/blob/main/cmd/bench/main.mbt)，下表保留最多四位小数。输入由整数序列生成，无需下载数据。将命令中的 `wasm` 换成 `wasm-gc`、`js` 或 `native` 可在其他后端复现。
 
 | 结构 | 指标 | 精确值 | 估计值 | 误差或误判率 | 精确载荷 B | Sketch 载荷 B | 快照 B |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -254,7 +273,7 @@ Events processed: 20000 (2 shards)
 
 ## 百万级独立实验
 
-[复现命令](experiments/README.md) · [P2.2.2 与 P2.2.1 对照](experiments/review/comparison.md) · [十轮配对性能](experiments/review/trials.md) · [三档结果](experiments/review/results.md) · [此前版本对照](experiments/optimized/comparison.md)
+[复现命令](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/README.md) · [P2.2.2 与 P2.2.1 对照](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/review/comparison.md) · [十轮配对性能](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/review/trials.md) · [三档结果](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/review/results.md) · [此前版本对照](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/optimized/comparison.md)
 
 在百万条连续双峰数据中，仅把最高值换成 1,000,000，P90 估计从旧版的 386.410 降至 10.89978，精确值为 10.90000。低峰恰占 90% 时，四种输入顺序下，整数加权组的最大绝对误差从 891 降至 0.00000666。算法使用去掉少数两端质心后的跨度识别间隙，多个极端离群值或相互重叠的峰仍可能影响结果。
 
@@ -262,7 +281,7 @@ Events processed: 20000 (2 shards)
 
 ### t-digest 重复查询
 
-[查询性能对照](experiments/queries/results.md) · [配对记录](experiments/queries/paired.csv) · [精度复核](experiments/queries/accuracy.csv)
+[查询性能对照](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/queries/results.md) · [配对记录](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/queries/paired.csv) · [精度复核](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/queries/accuracy.csv)
 
 以 P2.2.2 为基线，百万级 Pareto 流的 JS Release 十轮配对复测中，分位数查询吞吐量中位数从每秒 361 万次升至 1000 万次，CDF 从 479 万次升至 838 万次。逐轮配对倍数的中位数分别为 2.61× 和 1.73×。百万级一写一查约为 1.00×，十万级约为 0.96×。收益主要来自对同一摘要的重复查询。
 
@@ -276,7 +295,7 @@ Events processed: 20000 (2 shards)
 
 ## 跨后端验证
 
-[CI](./.github/workflows/ci.yml) 在 Ubuntu 上分别对 Wasm、Wasm-GC、JS、Native 执行零警告检查、构建、测试、Demo 和基准。Wasm 任务还检查格式和生成的接口文件。Native 需要兼容的系统 C 编译器。本地 Windows MinGW 环境若在 MoonBit 运行时编译阶段失败，可先用 Wasm 运行示例。
+[CI](https://github.com/joker530-Y/moon-sketch/blob/main/.github/workflows/ci.yml) 在 Ubuntu 上分别对 Wasm、Wasm-GC、JS、Native 执行零警告检查、构建、测试、Demo 和基准。Wasm 任务还检查格式和生成的接口文件。Native 需要兼容的系统 C 编译器。本地 Windows MinGW 环境若在 MoonBit 运行时编译阶段失败，可先用 Wasm 运行示例。
 
 ## 开发路线图
 
@@ -286,7 +305,8 @@ Events processed: 20000 (2 shards)
 - [x] **阶段 4**：补充精度与载荷基准、四后端 CI 和双分片延迟演示
 - [x] **阶段 5**：补齐五种 JSON 快照、中英文使用说明与 API 速查
 - [x] **阶段 6**：百万级多分布实验、独立分位数复核、吞吐量与进程内存测量
-- [ ] **阶段 7**：核对发布账号、发布至 Mooncakes 并验证消费方安装
+- [x] **阶段 7**：候选包独立消费验证、HTTP 网关集成和日志回放
+- [ ] **阶段 8**：核对发布账号、发布至 Mooncakes 并通过公共源验证消费方安装
 
 ---
 
