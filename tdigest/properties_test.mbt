@@ -35,3 +35,38 @@ test "merge overflow preserves both snapshots" {
   assert_eq(a.to_bytes(), left)
   assert_eq(b.to_bytes(), right)
 }
+
+///|
+test "unrepresentable increments fail before changing a digest or its wire format" {
+  let d = @tdigest.TDigest::new()
+  d.add(2.0, weight=1.7976931348623157e308)
+  let before = d.to_bytes()
+  let tiny = @tdigest.TDigest::new()
+  tiny.add(0.0, weight=6.0e291)
+  for i in [1, 0] {
+    assert_true(
+      try {
+        d.add(i.to_double(), weight=6.0e291)
+        false
+      } catch {
+        @tdigest.InvalidParameter(_) => true
+        _ => false
+      },
+    )
+  }
+  for pair in [(d, tiny), (tiny, d)] {
+    let (a, b) = pair
+    let snapshot = a.to_bytes()
+    assert_true(
+      try {
+        a.merge(b)
+        false
+      } catch {
+        @tdigest.InvalidParameter(_) => true
+        _ => false
+      },
+    )
+    assert_eq(a.to_bytes(), snapshot)
+  }
+  assert_eq(@tdigest.TDigest::from_bytes(d.to_bytes()).to_bytes(), before)
+}

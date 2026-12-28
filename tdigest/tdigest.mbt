@@ -81,12 +81,24 @@ pub fn TDigest::max(self : TDigest) -> Double raise TDigestError {
 }
 
 ///|
+// A rounded-away operand would still enter the centroid array. Its sum
+// could then overflow on restore when sorted in a different order.
+fn checked_weight(a : Double, b : Double) -> Double raise TDigestError {
+  let total = a + b
+  if !total.is_finite() || total <= a || (a > 0.0 && total <= b) {
+    raise InvalidParameter("weight overflow or lost increment")
+  }
+  total
+}
+
+///|
 pub fn TDigest::add(
   self : TDigest,
   value : Double,
   weight~ : Double = 1.0,
 ) -> Unit raise TDigestError {
-  if !value.is_finite() || weight <= 0.0 || !(self.total + weight).is_finite() {
+  let total = checked_weight(self.total, weight)
+  if !value.is_finite() {
     raise InvalidParameter(
       "expected finite value, positive weight and finite total",
     )
@@ -101,7 +113,7 @@ pub fn TDigest::add(
   if weight.trunc() != weight {
     self.frequencies = false
   }
-  self.total += weight
+  self.total = total
   self.points.push({
     mean: value,
     weight,
@@ -433,10 +445,7 @@ pub fn TDigest::merge(
   if other.total == 0.0 {
     return
   }
-  let total = self.total + other.total
-  if !total.is_finite() {
-    raise InvalidParameter("merged weight overflow")
-  }
+  let total = checked_weight(self.total, other.total)
   self.wire = 3
   if self.total == 0.0 || other.low < self.low {
     self.low = other.low
