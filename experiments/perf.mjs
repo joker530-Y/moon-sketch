@@ -1,7 +1,12 @@
 import { tables } from './config.mjs';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
-import * as m from '../_build/js/release/build/cmd/study/study.js';
+import { getHeapStatistics } from 'node:v8';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+const m = await import(
+  pathToFileURL(resolve(process.argv[5] ?? '.', '_build/js/release/build/cmd/study/study.js'))
+);
 
 // No oracle, input arrays or other sketches share the measured process.
 const [, , variant, size, repetition] = process.argv;
@@ -65,10 +70,12 @@ function warmup() {
 }
 warmup();
 const before = memory();
+const allocatedStart = getHeapStatistics().total_allocated_bytes;
 const state = make(n);
 const start = performance.now();
 fill(state, 0, n);
 const writeMs = performance.now() - start;
+const allocatedBytes = getHeapStatistics().total_allocated_bytes - allocatedStart;
 const after = memory();
 const t = performance.now();
 const checksum = read(state, queries, n);
@@ -103,6 +110,7 @@ console.log(
     readMs,
     checksum,
     mergeMs,
+    allocatedBytes: Number.isFinite(allocatedBytes) ? allocatedBytes : null,
     before,
     after,
     payload,
