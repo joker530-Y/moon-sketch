@@ -155,3 +155,13 @@ test "Cuckoo rejects dimensions that wrap slot count to zero" {
     cuckoo_rejects(changed(changed(raw[:13].to_owned(), 5, 0), 8, 64)),
   )
 }
+
+///|
+test "CMS cannot restore counters exceeding total in either hash version" {
+  let s = @cms.CountMinSketch::new(1, 1)
+  s.add_string("x", count=10UL)
+  let bad = changed(s.to_bytes(), 13, 0)
+  for version in [1, 2] {
+    assert_true(cms_rejects(changed(bad, 4, version.to_byte())))
+  }
+}

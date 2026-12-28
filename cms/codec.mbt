@@ -80,6 +80,9 @@ pub fn CountMinSketch::from_bytes(
     table[i] = @hash.read_u64_le(data, off) catch {
       e => raise SerializationError(e.to_string())
     }
+    if table[i] > total {
+      raise SerializationError("counter exceeds total count")
+    }
     off += 8
   }
   { version, width, depth, table, total, }

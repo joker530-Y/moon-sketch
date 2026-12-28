@@ -92,3 +92,35 @@ test "codec rejects invalid header and truncated data" {
   }
   assert_true(eof)
 }
+
+///|
+test "offset addition cannot wrap past the end of a buffer" {
+  let offset = 2147483647
+  assert_true(
+    try {
+      ignore(@hash.read_u32_le(b"", offset))
+      false
+    } catch {
+      @hash.UnexpectedEof(..) => true
+      _ => false
+    },
+  )
+  assert_true(
+    try {
+      ignore(@hash.read_u64_le(b"", offset))
+      false
+    } catch {
+      @hash.UnexpectedEof(..) => true
+      _ => false
+    },
+  )
+  assert_true(
+    try {
+      ignore(@hash.read_f64_le(b"", offset))
+      false
+    } catch {
+      @hash.UnexpectedEof(..) => true
+      _ => false
+    },
+  )
+}

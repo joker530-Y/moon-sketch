@@ -42,7 +42,7 @@ pub fn write_u32_le(buf : @buffer.Buffer, value : UInt32) -> Unit {
 /// Reads a 32-bit unsigned integer in little-endian byte order from `offset`.
 pub fn read_u32_le(data : Bytes, offset : Int32) -> UInt32 raise CodecError {
   let total = data.length()
-  if offset < 0 || offset + 4 > total {
+  if offset < 0 || offset > total - 4 {
     raise UnexpectedEof(offset~, needed=4, total~)
   }
   data[offset].to_uint() |
@@ -63,7 +63,7 @@ pub fn write_u64_le(buf : @buffer.Buffer, value : UInt64) -> Unit {
 /// Reads a 64-bit unsigned integer in little-endian byte order from `offset`.
 pub fn read_u64_le(data : Bytes, offset : Int32) -> UInt64 raise CodecError {
   let total = data.length()
-  if offset < 0 || offset + 8 > total {
+  if offset < 0 || offset > total - 8 {
     raise UnexpectedEof(offset~, needed=8, total~)
   }
   let mut out = 0UL
