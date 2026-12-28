@@ -30,6 +30,14 @@ test "v1 keeps its columns for reads, updates and merges but rejects mixed versi
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     7, 0, 0, 0, 0, 0, 0, 0,
   ])
+  let packed = @cms.CountMinSketch::from_bytes(raw, compact=true)
+  assert_eq(packed.to_bytes(), raw)
+  assert_eq(packed.estimate_string("legacy"), 7UL)
+  packed.add_conservative_string("legacy", count=70000UL)
+  assert_eq(
+    @cms.CountMinSketch::from_bytes(packed.to_bytes()).estimate_string("legacy"),
+    70007UL,
+  )
   let old = @cms.CountMinSketch::from_bytes(raw)
   assert_eq(old.to_bytes(), raw)
   assert_eq(old.estimate_string("legacy"), 7UL)

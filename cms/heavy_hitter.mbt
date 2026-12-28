@@ -13,11 +13,12 @@ pub fn HeavyHitter::new(
   k : Int32,
   width : Int32,
   depth : Int32,
+  compact~ : Bool = false,
 ) -> HeavyHitter raise CmsError {
   if k <= 0 {
     raise InvalidParameter("k must be > 0")
   }
-  { k, sketch: CountMinSketch::new(width, depth), candidates: [], }
+  { k, sketch: CountMinSketch::new(width, depth, compact~), candidates: [], }
 }
 
 ///|

@@ -32,7 +32,7 @@ struct CountMinSketch {
   width : Int32
   depth : Int32
   positions : FixedArray[Int32]
-  table : FixedArray[UInt64]
+  table : Counters
   mut total : UInt64
 }
 
@@ -40,10 +40,12 @@ struct CountMinSketch {
 let euler_e : Double = 2.718281828459045
 
 ///|
-/// Creates a `CountMinSketch` with explicit table dimensions `width` × `depth`.
+/// Explicit dimensions. compact=true uses two bytes per cell plus a sparse
+/// UInt64 overflow map. It preserves estimates and the full-width wire format.
 pub fn CountMinSketch::new(
   width : Int32,
   depth : Int32,
+  compact~ : Bool = false,
 ) -> CountMinSketch raise CmsError {
   // The v1/v2 header is 21 bytes and each counter takes 8 bytes.
   if width <= 0 || depth <= 0 || width > (2147483647 - 21) / 8 / depth {
@@ -54,7 +56,7 @@ pub fn CountMinSketch::new(
     positions: FixedArray::make(depth, 0),
     width,
     depth,
-    table: FixedArray::make(width * depth, 0UL),
+    table: Counters::new(width * depth, compact),
     total: 0UL,
   }
 }
@@ -66,6 +68,7 @@ pub fn CountMinSketch::new(
 pub fn CountMinSketch::with_error_bounds(
   epsilon : Double,
   delta : Double,
+  compact~ : Bool = false,
 ) -> CountMinSketch raise CmsError {
   if !epsilon.is_finite() || epsilon <= 0.0 || epsilon >= 1.0 {
     raise InvalidParameter("epsilon must be strictly between 0 and 1")
@@ -79,7 +82,19 @@ pub fn CountMinSketch::with_error_bounds(
   }
   let w = columns.to_int()
   let d = @double.ceil(-@math.ln(delta)).to_int()
-  CountMinSketch::new(if w < 1 { 1 } else { w }, if d < 1 { 1 } else { d })
+  CountMinSketch::new(
+    if w < 1 {
+      1
+    } else {
+      w
+    },
+    if d < 1 {
+      1
+    } else {
+      d
+    },
+    compact~,
+  )
 }
 
 ///|
@@ -135,21 +150,21 @@ fn CountMinSketch::update(
   let mut minimum = MAX_COUNT
   for row in 0..<self.depth {
     let pos = self.position(row, key, h1, h2)
-    let old = self.table[pos]
+    let old = self.table.get(pos)
     if conservative {
       self.positions[row] = pos
       if old < minimum {
         minimum = old
       }
     } else {
-      self.table[pos] = saturating_add(old, count)
+      self.table.put(pos, saturating_add(old, count))
     }
   }
   if conservative {
     let target = saturating_add(minimum, count)
     for pos in self.positions {
-      if self.table[pos] < target {
-        self.table[pos] = target
+      if self.table.get(pos) < target {
+        self.table.put(pos, target)
       }
     }
   }
@@ -215,7 +230,7 @@ fn CountMinSketch::estimate(self : CountMinSketch, key : Key) -> UInt64 {
   let (h1, h2) = self.legacy_pair(key)
   let mut minimum = MAX_COUNT
   for row in 0..<self.depth {
-    let value = self.table[self.position(row, key, h1, h2)]
+    let value = self.table.get(self.position(row, key, h1, h2))
     if value < minimum {
       minimum = value
     }
@@ -253,17 +268,14 @@ pub fn CountMinSketch::depth(self : CountMinSketch) -> Int32 {
 ///|
 /// Clears all counters and resets total count to zero.
 pub fn CountMinSketch::clear(self : CountMinSketch) -> Unit {
-  let len = self.table.length()
-  for i = 0; i < len; i = i + 1 {
-    self.table[i] = 0UL
-  }
+  self.table.clear()
   self.total = 0UL
 }
 
 ///|
-/// Raw counter-table byte size (`width * depth * 8`).
+/// Counter payload including packed overflow indices and counts, excluding allocator overhead.
 pub fn CountMinSketch::memory_bytes(self : CountMinSketch) -> Int32 {
-  self.table.length() * 8
+  self.table.payload()
 }
 
 ///|

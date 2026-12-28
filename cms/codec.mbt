@@ -26,9 +26,9 @@ pub fn CountMinSketch::merge(
   if other.total > MAX_COUNT - self.total {
     raise InvalidParameter("merged count overflow")
   }
-  let len = self.table.length()
+  let len = self.width * self.depth
   for i = 0; i < len; i = i + 1 {
-    self.table[i] = self.table[i] + other.table[i]
+    self.table.put(i, self.table.get(i) + other.table.get(i))
   }
   self.total += other.total
 }
@@ -37,14 +37,14 @@ pub fn CountMinSketch::merge(
 /// Serializes the sketch into a little-endian binary snapshot.
 /// Format: 4-byte magic (`MCMS`) | 1-byte version | u32 width | u32 depth | u64 total | table[u64].
 pub fn CountMinSketch::to_bytes(self : CountMinSketch) -> Bytes {
-  let len = self.table.length()
+  let len = self.width * self.depth
   let buf = @buffer.Buffer(capacity=21 + len * 8)
   @hash.write_header(buf, CMS_MAGIC, self.version)
   @hash.write_u32_le(buf, self.width.reinterpret_as_uint())
   @hash.write_u32_le(buf, self.depth.reinterpret_as_uint())
   @hash.write_u64_le(buf, self.total)
   for i = 0; i < len; i = i + 1 {
-    @hash.write_u64_le(buf, self.table[i])
+    @hash.write_u64_le(buf, self.table.get(i))
   }
   buf.to_bytes()
 }
@@ -53,6 +53,7 @@ pub fn CountMinSketch::to_bytes(self : CountMinSketch) -> Bytes {
 /// Restores a `CountMinSketch` from a binary snapshot produced by `to_bytes`.
 pub fn CountMinSketch::from_bytes(
   data : Bytes,
+  compact~ : Bool = false,
 ) -> CountMinSketch raise CmsError {
   let version = if data.length() >= 5 && data[4] == 1 { 1 } else { CMS_VERSION }
   let mut off = @hash.check_header(data, CMS_MAGIC, version) catch {
@@ -79,14 +80,15 @@ pub fn CountMinSketch::from_bytes(
   if payload % 8 != 0 || len % width != 0 || len / width != depth {
     raise SerializationError("snapshot byte length mismatch")
   }
-  let table = FixedArray::make(len, 0UL)
+  let table = Counters::new(len, compact)
   for i = 0; i < len; i = i + 1 {
-    table[i] = @hash.read_u64_le(data, off) catch {
+    let value = @hash.read_u64_le(data, off) catch {
       e => raise SerializationError(e.to_string())
     }
-    if table[i] > total {
+    if value > total {
       raise SerializationError("counter exceeds total count")
     }
+    table.put(i, value)
     off += 8
   }
   {
