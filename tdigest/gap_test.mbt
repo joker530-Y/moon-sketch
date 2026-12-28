@@ -33,3 +33,25 @@ test "rank immediately inside a mode uses its edge, not the last merged centroid
   assert_true((d.quantile(0.9) - 10.9).abs() < 0.001)
   assert_true((d.cdf(10.9) - 0.9).abs() < 0.001)
 }
+
+///|
+test "one remote outlier cannot hide a continuous gap" {
+  for n in [10000, 1000000] {
+    let d = @tdigest.TDigest::new()
+    for i in 0..<n {
+      let j = (i.to_int64() * 7919L % n.to_int64()).to_int()
+      let x = j.to_double() / n.to_double()
+      d.add(
+        if j == n - 1 {
+          1.0e6
+        } else if x < 0.901 {
+          10.0 + x
+        } else {
+          1000.0 + x
+        },
+      )
+    }
+    assert_true((d.quantile(0.9) - 10.9).abs() < 0.002)
+    assert_true((d.cdf(500.0) - 0.901).abs() < 1.0e-8)
+  }
+}

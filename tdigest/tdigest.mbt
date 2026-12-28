@@ -160,17 +160,21 @@ fn limit(left : Double, delta : Double) -> Double {
 }
 
 ///|
-// Guard only gaps that are large both globally and relative to the
-// adjacent spacings. A span threshold bounds the extra cuts per pass.
-// Use the same rule during compression and for restored summaries.
+// Trim the outer 2.5% of sorted centroids (one to four per end).
+// A single remote observation must not set the scale for both modes.
+// Scale before subtracting so opposite finite endpoints cannot overflow.
 fn TDigest::gap_before(self : TDigest, i : Int32) -> Bool {
-  if i == 0 {
+  let n = self.points.length()
+  if i == 0 || n < 4 {
     return false
   }
   let a = self.points[i - 1].mean
   let b = self.points[i].mean
   let gap = b - a
-  if gap <= (self.high - self.low) * 0.05 {
+  let trim = (n / 40).clamp(min=1, max=4)
+  let span = self.points[n - 1 - trim].mean * 0.05 -
+    self.points[trim].mean * 0.05
+  if gap <= span {
     return false
   }
   let prev = if i > 1 { self.points[i - 2].mean } else { self.low }
@@ -179,9 +183,7 @@ fn TDigest::gap_before(self : TDigest, i : Int32) -> Bool {
   } else {
     self.high
   }
-  gap > 16.0 * (a - prev) &&
-  gap > 16.0 * (next - b) &&
-  self.points.length() >= 4
+  gap > 16.0 * (a - prev) && gap > 16.0 * (next - b)
 }
 
 ///|
