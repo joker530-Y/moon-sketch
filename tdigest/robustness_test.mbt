@@ -58,3 +58,39 @@ test "remote clusters cannot hide the gap around p90" {
     }
   }
 }
+
+///|
+test "dominant point survives long tails, order changes and shard restores" {
+  for order in [0, 1, 2] {
+    for count in [1, 4] {
+      let parts = Array::makei(count, _ => @tdigest.TDigest::new())
+      for i in 0..<10000 {
+        let j = if order == 0 {
+          i
+        } else if order == 1 {
+          9999 - i
+        } else {
+          i * 7919 % 10000
+        }
+        parts[i % count].add(
+          if j < 9000 {
+            0.0
+          } else {
+            (j - 8999).to_double()
+          },
+        )
+      }
+      let merged = @tdigest.TDigest::new()
+      for part in parts {
+        merged.merge(@tdigest.TDigest::from_bytes(part.to_bytes()))
+      }
+      for d in [merged, @tdigest.TDigest::from_json(merged.to_json())] {
+        for _ in 0..<3 {
+          assert_eq(d.quantile(0.899), 0.0)
+          assert_true((d.cdf(0.0) - 0.45).abs() < 1.0e-12)
+          assert_true(d.quantile(0.901) > 0.0)
+        }
+      }
+    }
+  }
+}

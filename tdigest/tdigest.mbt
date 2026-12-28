@@ -266,28 +266,35 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
     return
   }
   self.points.sort_by(fn(a, b) { a.mean.compare(b.mean) })
-  // Keep a bounded exact histogram until the first lossy merge.
-  if self.frequencies {
-    let mut n = 0
-    for c in self.points {
-      if n > 0 && self.points[n - 1].mean == c.mean {
-        self.points[n - 1] = {
-          atom: true,
-          mean: c.mean,
-          weight: self.points[n - 1].weight + c.weight,
-        }
-      } else {
-        self.points[n] = c
-        n += 1
+  // Even after the histogram spills, fold equal unit samples and
+  // known integer atoms before K1 can mix them with adjacent values.
+  // A non-atomic multi-sample centroid is not evidence of a tie.
+  let mut n = 0
+  for i, c in self.points {
+    if n > 0 &&
+      self.points[n - 1].mean == c.mean &&
+      (c.atom || c.weight == 1.0) &&
+      (self.points[n - 1].atom || self.points[n - 1].weight == 1.0) {
+      self.points[n - 1] = {
+        atom: true,
+        mean: c.mean,
+        weight: self.points[n - 1].weight + c.weight,
       }
+    } else {
+      if n != i {
+        self.points[n] = c
+      }
+      n += 1
     }
-    self.points = self.points[:n].to_owned()
-    if n.to_double() <= self.compression {
-      self.pending = 0
-      return
-    }
-    self.frequencies = false
   }
+  if n < self.points.length() {
+    self.points = self.points[:n].to_owned()
+  }
+  if self.frequencies && n.to_double() <= self.compression {
+    self.pending = 0
+    return
+  }
+  self.frequencies = false
   let out = []
   let mut current = self.points[0]
   let mut before = 0.0
@@ -295,6 +302,8 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
   // Retain the observations immediately on either side as anchors.
   // Sliding the window evaluates each candidate gap just once.
   let threshold = self.gap_threshold()
+  // At most compression atoms can occupy this much mass.
+  let heavy = self.total / self.compression
   let mut previous_gap = false
   let mut gap = self.points.length() > 1 && self.gap_before(1, threshold)
   for i in 1..<self.points.length() {
@@ -307,7 +316,9 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
     let weight = current.weight + next.weight
     if (before + weight) / self.total <= end &&
       weight.is_finite() &&
-      !protected_edge {
+      !protected_edge &&
+      !(current.atom && current.weight >= heavy) &&
+      !(next.atom && next.weight >= heavy) {
       current = {
         atom: current.mean == next.mean && current.atom && next.atom,
         mean: interpolate(current.mean, next.mean, next.weight / weight),
