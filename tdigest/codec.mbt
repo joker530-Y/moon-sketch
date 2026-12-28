@@ -1,10 +1,10 @@
 ///|
-/// MTDG v1, little endian: magic + version, compression, total, min, max
+/// MTDG v1 (centroids) and v2 (exact integer frequencies), little endian: magic + version, compression, total, min, max
 /// (four f64s), u32 count, then sorted (mean, weight) f64 pairs.
 pub fn TDigest::to_bytes(self : TDigest) -> Bytes {
   self.compress()
   let buf = @buffer.Buffer()
-  @hash.write_header(buf, "MTDG", 1)
+  @hash.write_header(buf, "MTDG", if self.frequencies { 2 } else { 1 })
   @hash.write_f64_le(buf, self.compression)
   @hash.write_f64_le(buf, self.total)
   @hash.write_f64_le(buf, self.low)
@@ -31,7 +31,8 @@ fn read_double(data : Bytes, offset : Int32) -> Double raise TDigestError {
 ///|
 /// Reject malformed lengths before allocating centroid storage.
 pub fn TDigest::from_bytes(data : Bytes) -> TDigest raise TDigestError {
-  let off = @hash.check_header(data, "MTDG", 1) catch {
+  let frequencies = data.length() >= 5 && data[4] == 2
+  let off = @hash.check_header(data, "MTDG", if frequencies { 2 } else { 1 }) catch {
     e => raise SerializationError(e.to_string())
   }
   let compression = read_double(data, off)
@@ -62,6 +63,9 @@ pub fn TDigest::from_bytes(data : Bytes) -> TDigest raise TDigestError {
     if mean < previous || mean > high || weight <= 0.0 {
       raise SerializationError("invalid centroid")
     }
+    if frequencies && (weight.trunc() != weight || (i > 0 && mean == previous)) {
+      raise SerializationError("invalid frequency bin")
+    }
     points.push({ mean, weight, })
     previous = mean
     sum += weight
@@ -70,5 +74,15 @@ pub fn TDigest::from_bytes(data : Bytes) -> TDigest raise TDigestError {
   if !sum.is_finite() || (sum - total).abs() > total * 1.0e-9 {
     raise SerializationError("inconsistent total weight")
   }
-  { compression, total, low, high, points, pending: 0, }
+  if frequencies &&
+    len > 0 &&
+    (
+      points[0].mean != low ||
+      previous != high ||
+      points.length().to_double() > compression ||
+      total.trunc() != total
+    ) {
+    raise SerializationError("invalid frequency metadata")
+  }
+  { frequencies, compression, total, low, high, points, pending: 0, }
 }

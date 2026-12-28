@@ -16,6 +16,7 @@ priv struct Centroid {
 /// Weighted streaming quantiles. Larger compression retains more centroids.
 struct TDigest {
   compression : Double
+  mut frequencies : Bool
   mut points : Array[Centroid]
   mut pending : Int32
   mut total : Double
@@ -30,11 +31,20 @@ pub fn TDigest::new(
   if !compression.is_finite() || compression < 10.0 {
     raise InvalidParameter("compression must be finite and >= 10")
   }
-  { compression, points: [], pending: 0, total: 0.0, low: 0.0, high: 0.0, }
+  {
+    compression,
+    frequencies: true,
+    points: [],
+    pending: 0,
+    total: 0.0,
+    low: 0.0,
+    high: 0.0,
+  }
 }
 
 ///|
 pub fn TDigest::clear(self : TDigest) -> Unit {
+  self.frequencies = true
   self.points = []
   self.pending = 0
   self.total = 0.0
@@ -79,6 +89,9 @@ pub fn TDigest::add(
   }
   if self.total == 0.0 || value > self.high {
     self.high = value
+  }
+  if weight.trunc() != weight {
+    self.frequencies = false
   }
   self.total += weight
   self.points.push({ mean: value, weight, })
@@ -149,6 +162,27 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
     return
   }
   self.points.sort_by(fn(a, b) { a.mean.compare(b.mean) })
+  // Keep a bounded exact histogram until the first lossy merge.
+  if self.frequencies {
+    let mut n = 0
+    for c in self.points {
+      if n > 0 && self.points[n - 1].mean == c.mean {
+        self.points[n - 1] = {
+          mean: c.mean,
+          weight: self.points[n - 1].weight + c.weight,
+        }
+      } else {
+        self.points[n] = c
+        n += 1
+      }
+    }
+    self.points = self.points[:n].to_owned()
+    if n.to_double() <= self.compression {
+      self.pending = 0
+      return
+    }
+    self.frequencies = false
+  }
   let out = []
   let mut current = self.points[0]
   let mut before = 0.0
@@ -193,6 +227,21 @@ pub fn TDigest::quantile(
     return self.high
   }
   self.compress()
+  if self.frequencies {
+    // Type 7 interpolation on the expanded sample, without materializing it.
+    let target = q * (self.total - 1.0)
+    let mut before = 0.0
+    for i, c in self.points {
+      let last = before + c.weight - 1.0
+      if target <= last || i + 1 == self.points.length() {
+        return c.mean
+      }
+      if target < last + 1.0 {
+        return interpolate(c.mean, self.points[i + 1].mean, target - last)
+      }
+      before += c.weight
+    }
+  }
   let mut rank = 0.0
   let mut value = self.low
   let mut mass = 0.0
@@ -237,6 +286,19 @@ pub fn TDigest::cdf(self : TDigest, x : Double) -> Double raise TDigestError {
     return 0.5
   }
   self.compress()
+  if self.frequencies {
+    let mut below = 0.0
+    for c in self.points {
+      if x < c.mean {
+        break
+      }
+      if x == c.mean {
+        return (below + c.weight * 0.5) / self.total
+      }
+      below += c.weight
+    }
+    return below / self.total
+  }
   let mut mass = 0.0
   let mut rank = 0.0
   let mut value = self.low
@@ -286,6 +348,7 @@ pub fn TDigest::merge(
   if self.total == 0.0 || other.high > self.high {
     self.high = other.high
   }
+  self.frequencies = self.frequencies && other.frequencies
   let n = other.points.length()
   for i in 0..<n {
     self.points.push(other.points[i])
