@@ -47,3 +47,11 @@ jobs:
 
       - name: Run accuracy and storage benchmark
         run: moon run cmd/bench --target "$TARGET" --release
+
+      - name: Check independent accuracy and memory experiment
+        if: matrix.target == 'js'
+        run: |
+          moon build cmd/study --target js --release
+          node experiments/run.mjs _build/study-smoke --smoke
+          node experiments/report.mjs _build/study-smoke _build/study-smoke/report
+          python3 experiments/verify.py _build/study-smoke/report/accuracy.csv
