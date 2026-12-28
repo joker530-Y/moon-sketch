@@ -46,7 +46,7 @@ cd moon-sketch
 # 静态检查（零警告）
 moon check --deny-warn
 
-# 运行全部单元测试（116 passed, 0 failed）
+# 运行全部单元测试（119 passed, 0 failed）
 moon test
 
 # 运行端到端流式分析 Demo
@@ -260,7 +260,13 @@ Events processed: 20000 (2 shards)
 
 独立 Python 脚本复核 45 组数据的 675 条分位数与 CDF 误差，以及 54 条 CMS 和 Top-K 记录。百万级 Pareto 的 P99.9 最大相对误差从 1.68% 降至 0.65%。这些观测仅适用于本次测试条件。
 
-JS Release 十轮交替复测中，t-digest 百万级写入吞吐量的配对中位倍数为 1.007×，查询为 0.851×，峰值 RSS 中位数从 57.34 变为 57.48 MiB。查询点估计下降约 15%，两项吞吐量的 95% 重采样区间均包含 1。查询密集场景需要结合本机负载再评估。
+### t-digest 重复查询
+
+[查询性能对照](experiments/queries/results.md) · [配对记录](experiments/queries/paired.csv) · [精度复核](experiments/queries/accuracy.csv)
+
+以 P2.2.2 为基线，百万级 Pareto 流的 JS Release 十轮配对复测中，分位数查询吞吐量中位数从每秒 361 万次升至 1000 万次，CDF 从 479 万次升至 838 万次。逐轮配对倍数的中位数分别为 2.61× 和 1.73×。百万级一写一查约为 1.00×，十万级约为 0.96×。收益主要来自对同一摘要的重复查询。
+
+至少有 16 个质心的压缩摘要在第二次同类查询时建立前缀和索引。分位数索引用于新版插值，CDF 索引也适用于旧版压缩摘要。精确频次摘要不建索引。成功写入、合并非空摘要或清空时丢弃索引。索引不进入快照，`memory_bytes()` 仍只统计质心，另用 `query_index_bytes()` 读取索引逻辑载荷。百万级样本单索引 920 B，两个合计 1840 B。
 
 ### 为高基数频次统计配置 CMS
 

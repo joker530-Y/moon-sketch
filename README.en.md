@@ -146,7 +146,11 @@ With a single extreme outlier in a million-event bimodal stream, P90 changed fro
 
 Python independently verifies 675 quantile and CDF error rows and 54 CMS and Top-K rows. The largest observed million-event Pareto P99.9 relative error fell from 1.68% to 0.65%. See the [earlier study](experiments/optimized/comparison.md) for the previous storage and hashing optimizations.
 
-In ten paired JS Release trials the median t-digest throughput ratios were 1.007× for inserts and 0.851× for queries. Both 95% bootstrap intervals included 1. Query-heavy deployments should check this observed slowdown against their own workload.
+### Repeated t-digest queries
+
+[Ten matched JS Release trials](experiments/queries/results.md) against P2.2.2 measured median throughput ratios of 2.61× for quantiles and 1.73× for CDF on a million-event Pareto stream. Alternating one write with one P99 query measured 1.00× at one million and 0.96× at 100k.
+
+Compressed summaries with at least 16 centroids build separate prefix indexes on the second query of each kind. Legacy quantiles and exact histograms retain their original scans. Successful adds, nonempty merges and clears invalidate indexes. Snapshots omit them. Use `query_index_bytes()` for logical index bytes in addition to the centroid payload reported by `memory_bytes()`. The million-event sample used 920 bytes per index.
 
 ### CMS for high-cardinality streams
 

@@ -1,5 +1,7 @@
 # 百万级流式统计实验
 
+[P2.2.3 查询结果](queries/results.md) · [60 次独立进程](queries/paired.csv) · [675 条精度记录](queries/accuracy.csv) · [30 条边界记录](queries/stress.csv)
+
 [P2.2.2 精度对照](review/comparison.md) · [十轮配对吞吐量](review/trials.md) · [三档结果](review/results.md) · [配对原始数据](review/paired.csv) · [性能 CSV](review/performance.csv) · [精度 CSV](review/accuracy.csv) · [环境](review/environment.json)
 
 P2.2.1 记录（提交 `7df9020`）如下。
@@ -22,6 +24,25 @@ python3 experiments/verify.py _build/study/report/accuracy.csv
 ```
 
 加速检查时，在第二条命令末尾加 `--smoke`，仅测 10,000 条、1 轮和种子 17。CI 的 JS 任务采用这个模式。只想复核仓库内的结果时，直接执行 `python3 experiments/verify.py experiments/review/accuracy.csv`。早期 CSV 没有 CDF 原值和热点键，需加 `--legacy` 仅复核分位数。不要将产物目录或本机路径提交到仓库。
+
+## 复现 P2.2.3 查询对照
+
+从仓库根目录运行。使用新的基线副本，避免读取其他提交留下的构建产物。此实验只需构建两版 JS Release 和运行 [query.py](query.py)。
+
+```bash
+git clone --local . _build/query-reference
+git -C _build/query-reference switch --detach b370468
+cd _build/query-reference
+moon build cmd/study --target js --release
+cd ../..
+moon build cmd/study --target js --release
+python3 -B experiments/query.py _build/query-reference _build/query-report
+```
+
+- **负载**。同一份 [计时脚本](perf.mjs) 分别加载两版产物。按 1 万、10 万、100 万条 Pareto 样本建表并压缩。每个进程先预热，再计时写入、100,000 次循环分位数（0.001 至 0.999）、100,000 次 CDF（以样本值查询），最后做 5,000 次添加一个样本并查询 P99。计时包括首次扫描和创建索引。混合负载包含每次写入后的压缩，不能从中推断单次冷查询延迟。
+- **统计**。每档十对独立进程，奇数轮先基线，偶数轮先新版。逐对检查查询校验和、质心载荷和快照长度。使用 [trials.py](trials.py) 的配对中位倍数和 10,000 次重采样区间。此次增加了 CDF 及交替读写预热，直接比较同轮重新测量的两版。短时写入尤其容易受 JIT 和负载波动影响。
+- **精度和兼容性**。重新运行三种规模、三个种子和五类分布，将全部 675 条记录按字段对照 [P2.2.2](review/accuracy.csv)，再由 Python 复核分位值、秩及 CDF 误差。边界实验逐行比较快照恢复前后的结果。[回归测试](../tdigest/query_test.mbt)另检查首次和重复查询结果、旧插值选项、序列化字节及失效行为。
+- **成本**。对 k 个质心，每种索引的逻辑载荷为 8(k+1) B。分位数使用原始累计权重，CDF 按原顺序累加归一化权重。二分定位后仍按原规则处理跨峰和并列值，连续同值质心可能需要额外扫描。百万级一写一查的配对中位倍数为 0.998，十万级为 0.960。峰值 RSS 包含预热、计时和运行时开销，无法从其差值推出索引占用。
 
 ## 复现 P2.2.2 对照
 
