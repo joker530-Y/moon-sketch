@@ -1,0 +1,69 @@
+#cfg(target="js")
+extern "js" fn used() -> Double =
+  #| () => { global.gc(); const m = process.memoryUsage(); return m.heapUsed + m.external; }
+
+#cfg(target="native")
+extern "C" fn used() -> Double = "study_alloc"
+
+fn make_state() -> STATE raise {
+  CREATE
+}
+
+fn fill(n : Int, seed : Int, skew : Bool) -> STATE raise {
+  let MUT s = make_state()
+  for i in 0..<n {
+    let j = ((i.to_int64() * 7919L + seed.to_int64()) % n.to_int64()).to_int()
+    let x = INPUT
+    ADD
+  }
+  FINISH
+  s
+}
+
+fn probe(s : STATE, i : Int, seed : Int) -> Double {
+  let x = KEY
+  READ
+}
+
+fn values(s : STATE, seed : Int) -> Array[Double] {
+  Array::makei(SAMPLES, i => probe(s,i,seed))
+}
+
+fn main {
+  let seed = match @env.get_env_var("TRIAL") {
+    Some("1") => 17
+    Some("2") => 43
+    Some("3") => 97
+    Some("4") => 131
+    _ => 257
+  }
+  let n = if @env.get_env_var("LARGE") == Some("1") { 1000000 } else { 10000 }
+  let skew = @env.get_env_var("SKEW") == Some("1")
+  let warm = fill(2000, seed, skew)
+  let mut sum = 0.0
+  for i in 0..<WARM {
+    sum += probe(warm, i, seed)
+  }
+  if @env.get_env_var("MEM") == Some("1") {
+    let start = used()
+    let states = Array::makei(64, _ => fill(10000, seed, skew))
+    let end = used()
+    for s in states { sum += probe(s, 0, seed) }
+    println((end-start)/64.0)
+    println(sum)
+    return
+  }
+  let t = @bench.monotonic_clock_start()
+  let s = fill(n,seed,skew)
+  let write = @bench.monotonic_clock_end(t)
+  let u = @bench.monotonic_clock_start()
+  for i in 0..<QUERIES {
+    sum += probe(s, i, seed)
+  }
+  let read = @bench.monotonic_clock_end(u)
+  println(write)
+  println(read)
+  println(sum)
+  println(values(s, seed).map(v => v.to_string()).join(","))
+  SNAP
+}
