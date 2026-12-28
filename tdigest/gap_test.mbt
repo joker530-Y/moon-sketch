@@ -55,3 +55,29 @@ test "one remote outlier cannot hide a continuous gap" {
     assert_true((d.cdf(500.0) - 0.901).abs() < 1.0e-8)
   }
 }
+
+///|
+test "integer mass across a gap matches repeated type 7 samples in either order" {
+  for stride in [1, 3, 7919, 9999] {
+    let weighted = @tdigest.TDigest::new()
+    let repeated = @tdigest.TDigest::new()
+    for i in 0..<10000 {
+      let j = i * stride % 10000
+      let x = (if j < 9000 { 10.0 } else { 1000.0 }) + j.to_double() / 10000.0
+      weighted.add(x, weight=2.0)
+      repeated.add(x)
+      repeated.add(x)
+    }
+    for
+      d in [
+        weighted,
+        repeated,
+        @tdigest.TDigest::from_bytes(weighted.to_bytes()),
+      ] {
+      for t in [0.0, 0.1, 0.5, 0.9, 1.0] {
+        let q = (17999.0 + t) / 19999.0
+        assert_true((d.quantile(q) - (10.8999 + 990.0001 * t)).abs() < 1.0e-7)
+      }
+    }
+  }
+}

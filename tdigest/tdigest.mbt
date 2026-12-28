@@ -289,27 +289,33 @@ pub fn TDigest::quantile(
   }
   let mut rank = 0.0
   let mut value = self.low
-  let mut mass = 0.0
+  // Keep sample counts unnormalized until the comparison. Summing w/total
+  // can move an exact boundary to the other side of a point mass.
+  let target = q * (self.total - 1.0)
+  let mut count = 0.0
   for i, c in self.points {
+    let mass = count / self.total
+    count += c.weight
+    // At an empty interval the last left sample and first right sample
+    // define one type-7 step, even when an anchor represents repetitions.
+    if target >= count - 1.0 &&
+      target <= count &&
+      i + 1 < self.points.length() &&
+      c.weight >= 1.0 &&
+      self.points[i + 1].weight >= 1.0 &&
+      self.gap_before(i + 1) {
+      return interpolate(
+        c.mean,
+        self.points[i + 1].mean,
+        target - (count - 1.0),
+      )
+    }
     let w = c.weight / self.total
     let mid = mass + w * 0.5
     let left = if c.atom { mass } else { mid }
     if q <= left {
       if self.gap_before(i) {
-        // Avoid interpolating across an empty interval except for the
-        // single sample step that straddles the type-7 quantile.
-        let step = q * (self.total - 1.0) - (mass * self.total - 1.0)
-        return if self.total > 1.0 &&
-          !c.atom &&
-          !self.points[i - 1].atom &&
-          self.points[i - 1].weight >= 1.0 &&
-          c.weight >= 1.0 {
-          interpolate(value, c.mean, step)
-        } else if q < mass {
-          value
-        } else {
-          c.mean
-        }
+        return if q < mass { value } else { c.mean }
       }
       return interpolate(value, c.mean, (q - rank) / (left - rank))
     }
@@ -318,7 +324,6 @@ pub fn TDigest::quantile(
       return c.mean
     }
     value = c.mean
-    mass += w
   }
   interpolate(value, self.high, (q - rank) / (1.0 - rank))
 }
