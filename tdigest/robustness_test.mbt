@@ -94,3 +94,25 @@ test "dominant point survives long tails, order changes and shard restores" {
     }
   }
 }
+
+///|
+test "descending remote cluster is a large fraction of the early stream" {
+  for n in [10000, 1000000] {
+    let d = @tdigest.TDigest::new()
+    for i in 0..<n {
+      let j = n - 1 - i
+      let x = j.to_double() / n.to_double()
+      d.add(
+        if j >= n - n / 100 {
+          1.0e6 + j.to_double()
+        } else if x < 0.901 {
+          10.0 + x
+        } else {
+          1000.0 + x
+        },
+      )
+    }
+    assert_true((d.quantile(0.9) - 10.9).abs() < 0.002)
+    assert_true((d.cdf(500.0) - 0.901).abs() < 1.0e-8)
+  }
+}

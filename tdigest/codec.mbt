@@ -3,7 +3,7 @@
 /// min, max), u32 count, then sorted (mean, weight) f64 pairs.
 /// v2 appends a histogram mode byte and one point-mass flag per pair.
 /// v3 uses the tagged layout with gap-aware compressed interpolation.
-/// v4 keeps that layout but trims by mass instead of centroid count.
+/// v4 keeps that layout but discounts a dominant jump in the gap scale.
 /// Unmodified legacy snapshots retain their original encoding.
 pub fn TDigest::to_bytes(self : TDigest) -> Bytes {
   self.compress()

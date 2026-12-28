@@ -189,9 +189,8 @@ fn limit(left : Double, delta : Double) -> Double {
 }
 
 ///|
-// v4 trims by observation mass, so splitting a remote tail into many
-// centroids cannot dominate the scale. Use the same rule on sorted input
-// and on the final centroids. Cache the latter for indexed queries.
+// v4 excludes a dominant jump from the scale, even when a remote
+// cluster arrives first. Cache the post-compression scale for queries.
 // Scale before subtracting so opposite finite endpoints cannot overflow.
 fn TDigest::gap_threshold(self : TDigest) -> Double {
   let n = self.points.length()
@@ -204,33 +203,19 @@ fn TDigest::gap_threshold(self : TDigest) -> Double {
   let trim = (n / 40).clamp(min=1, max=4)
   let span = self.points[n - 1 - trim].mean * 0.05 -
     self.points[trim].mean * 0.05
-  if self.wire >= 4 {
-    let tail = self.total * 0.025
-    let mut left = 0
-    let mut right = n - 1
-    let mut mass = 0.0
-    while left < right && mass + self.points[left].weight <= tail {
-      mass += self.points[left].weight
-      left += 1
-    }
-    mass = 0.0
-    while right > left && mass + self.points[right].weight <= tail {
-      mass += self.points[right].weight
-      right -= 1
-    }
-    // A continuous heavy tail can be much wider than the central range.
-    // Only discard it if one jump accounts for most of the trimmed range.
-    let central = self.points[right].mean * 0.05 - self.points[left].mean * 0.05
-    if central > 0.0 && span > central {
-      for i in (trim + 1)..<=left {
-        if self.points[i].mean - self.points[i - 1].mean > 10.0 * span {
-          return central
-        }
-      }
-      for i in (right + 1)..<(n - trim) {
-        if self.points[i].mean - self.points[i - 1].mean > 10.0 * span {
-          return central
-        }
+  if self.wire >= 4 && span > 0.0 {
+    // Only a jump crossing the midpoint can exceed half the range.
+    // Use the wider remaining cluster to avoid magnifying tiny gaps.
+    let low = self.points[trim].mean
+    let high = self.points[n - 1 - trim].mean
+    let i = self.mean_start(low * 0.5 + high * 0.5)
+    if i > trim && i < n - trim {
+      let a = self.points[i - 1].mean
+      let b = self.points[i].mean
+      if b - a > 10.0 * span {
+        let left = a * 0.05 - low * 0.05
+        let right = high * 0.05 - b * 0.05
+        return if left > right { left } else { right }
       }
     }
   }
