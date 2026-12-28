@@ -3,6 +3,7 @@ import {
   "joker530-y/moon-sketch/cms",
   "joker530-y/moon-sketch/cuckoo",
   "joker530-y/moon-sketch/hll",
+  "joker530-y/moon-sketch/tdigest",
   "moonbitlang/core/hashset",
 }
 

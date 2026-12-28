@@ -29,38 +29,44 @@ fn main {
   let cf = @cuckoo.CuckooFilter::new(2048) catch {
     _ => abort("cuckoo init failed")
   }
+  let left = @tdigest.TDigest::new() catch { _ => abort("digest init failed") }
+  let right = @tdigest.TDigest::new() catch { _ => abort("digest init failed") }
+  let latencies = []
   let mut seq = 0
-  // Emit hot-endpoint traffic
-  for idx = 0; idx < hot_endpoints.length(); idx = idx + 1 {
-    let ep = hot_endpoints[idx]
-    let cnt = hot_counts[idx]
-    for _j = 0; _j < cnt; _j = _j + 1 {
-      let user = "user:" + (seq % 4500).to_string()
-      exact_users.insert(user)
-      if seq % 2 == 0 {
-        hll_a.add_string(user)
-      } else {
-        hll_b.add_string(user)
-      }
-      bf.add_string(user)
-      hh.observe(ep)
-      seq += 1
-    }
-  }
-  // Emit remaining 7,500 tail events over 500 cold endpoints
-  let tail_events = total_events - seq
-  for j = 0; j < tail_events; j = j + 1 {
+  fn observe(endpoint : String) -> Unit {
     let user = "user:" + (seq % 4500).to_string()
     exact_users.insert(user)
-    if seq % 2 == 0 {
-      hll_a.add_string(user)
+    // Deterministic Pareto latency in milliseconds for each request.
+    let u = ((seq * 7919 % total_events).to_double() + 0.5) /
+      total_events.to_double()
+    let latency = 10.0 / u.sqrt()
+    latencies.push(latency)
+    let (users, digest) = if seq % 2 == 0 {
+      (hll_a, left)
     } else {
-      hll_b.add_string(user)
+      (hll_b, right)
+    }
+    users.add_string(user)
+    digest.add(latency) catch {
+      _ => abort("latency update failed")
     }
     bf.add_string(user)
-    hh.observe("/api/v1/item/" + (j % 500).to_string())
+    hh.observe(endpoint)
     seq += 1
   }
+  for i, count in hot_counts {
+    for _ in 0..<count {
+      observe(hot_endpoints[i])
+    }
+  }
+  let tail_events = total_events - seq
+  for j in 0..<tail_events {
+    observe("/api/v1/item/" + (j % 500).to_string())
+  }
+  left.merge(right) catch {
+    _ => abort("digest merge failed")
+  }
+  latencies.sort()
   // Merge shard B into shard A
   hll_a.merge(hll_b) catch {
     _ => abort("hll merge failed")
@@ -96,11 +102,7 @@ fn main {
   println("Events processed: " + seq.to_string() + " (2 shards)")
   println("")
   println("[1] HyperLogLog (p=12, 2-shard merge)")
-  println(
-    "  Exact unique users : " +
-    exact_uv.to_string() +
-    " (HashSet overhead >> 4 KB)",
-  )
+  println("  Exact unique users : " + exact_uv.to_string())
   println("  HLL estimate       : " + round2(est_uv).to_string())
   println("  Relative error     : " + round2(rel_err_pct).to_string() + "%")
   println(
@@ -149,7 +151,28 @@ fn main {
   )
   println("  Bucket memory      : " + cf.memory_bytes().to_string() + " bytes")
   println("")
-  println("[5] Binary snapshot sizes (to_bytes)")
+  println("[5] TDigest latency (ms, 2-shard merge)")
+  for
+    item in [
+      ("P50", 0.5),
+      ("P90", 0.9),
+      ("P95", 0.95),
+      ("P99", 0.99),
+      ("P99.9", 0.999),
+    ] {
+    let (label, q) = item
+    let rank = q * (latencies.length() - 1).to_double()
+    let i = rank.to_int()
+    let exact = latencies[i] +
+      (latencies[i + 1] - latencies[i]) * (rank - i.to_double())
+    let estimate = left.quantile(q) catch { _ => abort("quantile failed") }
+    println("  \{label} exact=\{round2(exact)}, est=\{round2(estimate)}")
+  }
+  println(
+    "  Centroids: \{left.centroid_count()}, payload: \{left.memory_bytes()} bytes",
+  )
+  println("")
+  println("[6] Binary snapshot sizes (to_bytes)")
   println(
     "  HLL snapshot       : " + hll_a.to_bytes().length().to_string() + " B",
   )
@@ -160,4 +183,5 @@ fn main {
   )
   println("  Bloom snapshot     : " + bf.to_bytes().length().to_string() + " B")
   println("  Cuckoo snapshot    : " + cf.to_bytes().length().to_string() + " B")
+  println("  TDigest snapshot   : \{left.to_bytes().length()} B")
 }
