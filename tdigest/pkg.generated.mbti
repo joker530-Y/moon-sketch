@@ -31,6 +31,7 @@ pub fn TDigest::merge(Self, Self) -> Unit raise TDigestError
 pub fn TDigest::min(Self) -> Double raise TDigestError
 pub fn TDigest::new(compression? : Double) -> Self raise TDigestError
 pub fn TDigest::quantile(Self, Double) -> Double raise TDigestError
+pub fn TDigest::query_index_bytes(Self) -> Int32
 pub fn TDigest::to_bytes(Self) -> Bytes
 pub fn TDigest::to_json(Self) -> @json.Json
 pub fn TDigest::total_weight(Self) -> Double

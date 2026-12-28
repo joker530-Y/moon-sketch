@@ -22,6 +22,9 @@ struct TDigest {
   p221_gaps : Bool
   mut frequencies : Bool
   mut points : Array[Centroid]
+  mut counts : FixedArray[Double]?
+  mut masses : FixedArray[Double]?
+  mut reads : Int32
   mut pending : Int32
   mut total : Double
   mut low : Double
@@ -41,6 +44,9 @@ pub fn TDigest::new(
     p221_gaps: false,
     frequencies: true,
     points: [],
+    counts: None,
+    masses: None,
+    reads: 0,
     pending: 0,
     total: 0.0,
     low: 0.0,
@@ -50,6 +56,9 @@ pub fn TDigest::new(
 
 ///|
 pub fn TDigest::clear(self : TDigest) -> Unit {
+  if self.reads != 0 {
+    self.invalidate()
+  }
   self.wire = 3
   self.frequencies = true
   self.points = []
@@ -98,6 +107,9 @@ pub fn TDigest::add(
     raise InvalidParameter(
       "expected a finite value and a representable positive weight increment",
     )
+  }
+  if self.reads != 0 {
+    self.invalidate()
   }
   self.wire = 3
   if self.total == 0.0 || value < self.low {
@@ -325,7 +337,18 @@ pub fn TDigest::quantile(
   // can move an exact boundary to the other side of a point mass.
   let target = q * (self.total - 1.0)
   let mut count = 0.0
-  for i, c in self.points {
+  let mut start = 0
+  if self.prefix(false) is Some(a) {
+    start = count_start(a, target)
+    count = a[start]
+    if start > 0 {
+      let prev = self.points[start - 1]
+      rank = if prev.atom { count } else { a[start - 1] + prev.weight * 0.5 }
+      value = prev.mean
+    }
+  }
+  for i in start..<self.points.length() {
+    let c = self.points[i]
     let mass = count
     count += c.weight
     // The two nearest samples straddle a gap even when one is an atom.
@@ -436,7 +459,22 @@ pub fn TDigest::cdf(self : TDigest, x : Double) -> Double raise TDigestError {
   let mut mass = 0.0
   let mut rank = 0.0
   let mut value = self.low
-  for i, c in self.points {
+  let mut start = 0
+  if self.prefix(true) is Some(a) {
+    start = self.mean_start(x)
+    mass = a[start]
+    if start > 0 {
+      let prev = self.points[start - 1]
+      rank = if prev.atom {
+        mass
+      } else {
+        a[start - 1] + prev.weight / self.total * 0.5
+      }
+      value = prev.mean
+    }
+  }
+  for i in start..<self.points.length() {
+    let c = self.points[i]
     let w = c.weight / self.total
     let mid = mass + w * 0.5
     if x == c.mean {
@@ -479,6 +517,9 @@ pub fn TDigest::merge(
   let total = self.total + other.total
   if !valid_sum(self.total, other.total, total) {
     raise InvalidParameter("weight overflow or lost increment")
+  }
+  if self.reads != 0 {
+    self.invalidate()
   }
   self.wire = 3
   if self.total == 0.0 || other.low < self.low {

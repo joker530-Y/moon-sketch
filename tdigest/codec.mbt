@@ -129,6 +129,9 @@ pub fn TDigest::from_bytes(
     low,
     high,
     points,
+    counts: None,
+    masses: None,
+    reads: 0,
     pending: 0,
   }
 }
