@@ -62,7 +62,7 @@ pub fn BloomFilter::from_bytes(data : Bytes) -> BloomFilter raise BloomError {
   if bit_count <= 0 || hash_count <= 0 {
     raise SerializationError("invalid bit_count or hash_count in header")
   }
-  let expected_words = (bit_count + 63) / 64
+  let expected_words = 1 + (bit_count - 1) / 64
   if word_count != expected_words {
     raise SerializationError("word_count does not match bit_count")
   }
@@ -75,6 +75,10 @@ pub fn BloomFilter::from_bytes(data : Bytes) -> BloomFilter raise BloomError {
       e => raise SerializationError(e.to_string())
     }
     off += 8
+  }
+  let used = bit_count % 64
+  if used != 0 && words[word_count - 1] >> used != 0UL {
+    raise SerializationError("nonzero padding bits")
   }
   { bit_count, hash_count, words, }
 }

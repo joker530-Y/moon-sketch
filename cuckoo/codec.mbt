@@ -74,8 +74,9 @@ pub fn CuckooFilter::from_bytes(data : Bytes) -> CuckooFilter raise CuckooError 
   if num_buckets < 2 || (num_buckets & (num_buckets - 1)) != 0 {
     raise SerializationError("num_buckets must be a power of two >= 2")
   }
-  let slots = num_buckets * BUCKET_SIZE
-  if off + slots * 2 != data.length() {
+  let payload = data.length() - off
+  let slots = payload / 2
+  if payload % (2 * BUCKET_SIZE) != 0 || slots / BUCKET_SIZE != num_buckets {
     raise SerializationError("snapshot byte length mismatch")
   }
   let buckets = FixedArray::make(slots, (0 : UInt16))

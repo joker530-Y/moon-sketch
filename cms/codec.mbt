@@ -65,8 +65,10 @@ pub fn CountMinSketch::from_bytes(
   if width <= 0 || depth <= 0 {
     raise SerializationError("width and depth must be > 0")
   }
-  let len = width * depth
-  if off + len * 8 != data.length() {
+  // Check against the actual payload before multiplying untrusted dimensions.
+  let payload = data.length() - off
+  let len = payload / 8
+  if payload % 8 != 0 || len % width != 0 || len / width != depth {
     raise SerializationError("snapshot byte length mismatch")
   }
   let table = FixedArray::make(len, 0UL)

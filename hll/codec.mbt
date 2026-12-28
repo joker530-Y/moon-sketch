@@ -56,6 +56,9 @@ pub fn HyperLogLog::from_bytes(data : Bytes) -> HyperLogLog raise HllError {
   }
   let registers = FixedArray::make(num_registers, b'\x00')
   for i = 0; i < num_registers; i = i + 1 {
+    if data[data_off + i].to_int() > 65 - precision {
+      raise SerializationError("register exceeds maximum rank")
+    }
     registers[i] = data[data_off + i]
   }
   { precision, num_registers, registers, }

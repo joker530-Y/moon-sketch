@@ -1,1 +1,6 @@
-
+import {
+  "joker530-y/moon-sketch/bloom",
+  "joker530-y/moon-sketch/cms",
+  "joker530-y/moon-sketch/hll",
+  "joker530-y/moon-sketch/cuckoo",
+} for "test"
