@@ -41,17 +41,12 @@ test "Pareto tail accuracy for one stream and four compacted shards" {
   assert_eq(merged.total_weight(), n.to_double())
   assert_eq(merged.min(), values[0])
   assert_eq(merged.max(), values[n - 1])
-  single.compress()
-  println(
-    "single bytes=\{single.memory_bytes()} merged bytes=\{merged.memory_bytes()}",
-  )
   for q in [0.5, 0.9, 0.95, 0.99, 0.999] {
     let idx = q * (n - 1).to_double()
     let i = idx.to_int()
     let exact = values[i] + (idx - i.to_double()) * (values[i + 1] - values[i])
     let a = single.quantile(q)
     let b = merged.quantile(q)
-    println("q=\{q} exact=\{exact} single=\{a} merged=\{b}")
     // Empirical regression threshold for this fixture only.
     let tolerance = 0.02
     assert_true((a / exact - 1.0).abs() < tolerance)
