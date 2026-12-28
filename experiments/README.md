@@ -1,5 +1,7 @@
 # 百万级流式统计实验
 
+[P3.1 与 Mooncakes 0.1.0 对照及复现方法](robust/results.md)
+
 [P2.2.3 查询结果](queries/results.md) · [60 次独立进程](queries/paired.csv) · [675 条精度记录](queries/accuracy.csv) · [30 条边界记录](queries/stress.csv)
 
 [P2.2.2 精度对照](review/comparison.md) · [十轮配对吞吐量](review/trials.md) · [三档结果](review/results.md) · [配对原始数据](review/paired.csv) · [性能 CSV](review/performance.csv) · [精度 CSV](review/accuracy.csv) · [环境](review/environment.json)

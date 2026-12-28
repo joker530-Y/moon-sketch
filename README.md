@@ -56,7 +56,7 @@ cd moon-sketch
 # 静态检查（零警告）
 moon check --deny-warn
 
-# 运行全部单元测试（119 passed, 0 failed）
+# 运行全部单元测试（124 passed, 0 failed）
 moon test
 
 # 运行端到端流式分析 Demo
@@ -206,7 +206,7 @@ Bloom 的 `optimal_bit_count(n, p)` 和 `optimal_hash_count(m, n)` 可用于预�
 - **CMS** 默认写入 MCMS v2，每行单独选用确定性种子。ε、δ 用于估算尺寸，不能据此保证哈希行统计独立。读取 v1 时沿用原双哈希布局，继续更新、合并同版本或导出仍为 v1。不同版本无法直接合并，迁移时需要将原始事件重放到新的 v2 实例。
 - **计数溢出**。普通和保守更新将各计数器与总数分别限制在 UInt64 最大值。需要精确检查时使用 `s.add_checked_string("x", count=3UL, conservative=true)` 或 `add_checked_bytes`。检查式更新与合并遇到总数溢出会在写入前抛出 `InvalidParameter`。HeavyHitter 忽略零权重，估计相同时保留已有候选项。
 - **t-digest**。整数权重代表重复次数。在不同取值数不超过 compression 且尚未有损压缩时，分位数按展开样本的 (n−1)q 插值，CDF 对相同值计半权。出现小数权重、超过容量或合并压缩摘要后使用质心近似。保留的整数重复点占据相应秩区间。若总权重溢出或浮点加法会完全丢掉某一方的正权重，添加或合并会在写入前抛出 `InvalidParameter`。
-- **历史快照**。MTDG v1/v2 无法区分 P2.2 和 P2.2.1 的插值策略。默认按 P2.2 中秩语义恢复压缩质心。已知来源为 P2.2.1 时，使用 `@tdigest.TDigest::from_bytes(raw, p221_gaps=true)` 或给 `from_json` 传入同一参数。查询后再导出保持原字节，选项需要在每次读取时传入。成功添加、合并非空摘要或清空后采用新版策略。精确频次仍写 v2，新压缩摘要写 v3，沿用 v2 的标记布局。升级不能恢复旧质心已丢失的样本。
+- **历史快照**。MTDG v1/v2 无法区分 P2.2 和 P2.2.1 的插值策略。默认按 P2.2 中秩语义恢复压缩质心。已知来源为 P2.2.1 时，使用 `@tdigest.TDigest::from_bytes(raw, p221_gaps=true)` 或给 `from_json` 传入同一参数。查询后再导出保持原字节，选项需要在每次读取时传入。成功添加、合并非空摘要或清空后采用新版策略。精确频次仍写 v2，开发版新压缩摘要写 v4，沿用 v2 的标记布局。0.1.0 写入的 v3 仍按旧间隙规则读取，极小权重下的数值下溢已修正。**0.1.0 无法读取 v4，请先升级所有读取方。**升级不能恢复旧质心已丢失的样本。
 - **空间口径**。每个质心的逻辑载荷为两个 Double 和一个标志字节，共 17 B。v1 快照省略标志，因此可能小于逻辑载荷。实际分配还受运行时对齐和容器容量影响。
 
 ## 实测 Demo 输出（20,000 事件 / 2 分片）
@@ -284,6 +284,8 @@ Events processed: 20000 (2 shards)
 - **统计口径**。载荷仅计键、数组元素、位图、指纹、寄存器、计数器或合并后的质心，不含容器开销、空闲容量和排序工作区。快照大小取 `to_bytes().length()`，含格式头。表中未测量进程峰值内存或吞吐量。
 
 ## 百万级独立实验
+
+[开发版与 Mooncakes 0.1.0 的实测对照](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/robust/results.md) 覆盖极小权重、连续双峰、重复值和小容量 Bloom。开发版在 36 组双峰输入中的最大 P90 绝对误差为 0.000216 以内。下列历史实验使用各自标注的基线。
 
 [复现命令](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/README.md) · [P2.2.2 与 P2.2.1 对照](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/review/comparison.md) · [十轮配对性能](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/review/trials.md) · [三档结果](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/review/results.md) · [此前版本对照](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/optimized/comparison.md)
 

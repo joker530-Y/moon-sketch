@@ -29,4 +29,4 @@ python3 tools/check_consumer.py --registry --target native
 
 ## 本版迁移提示
 
-升级 t-digest 读取方后再升级写入方。旧版 MTDG v1/v2 读取策略、P2.2.1 的显式插值选项和 v3 写入规则见 [README](README.md#更新语义与快照兼容性)。CMS 紧凑计数器沿用完整计数快照，恢复时可再次选择紧凑布局。
+升级 t-digest 读取方后再升级写入方。旧版 MTDG v1/v2 读取策略、P2.2.1 的显式插值选项和开发版 v4 写入规则见 [README](README.md#更新语义与快照兼容性)。CMS 紧凑计数器沿用完整计数快照，恢复时可再次选择紧凑布局。
