@@ -89,5 +89,12 @@ pub fn CountMinSketch::from_bytes(
     }
     off += 8
   }
-  { version, width, depth, table, total, }
+  {
+    version,
+    width,
+    depth,
+    table,
+    total,
+    positions: FixedArray::make(depth, 0),
+  }
 }

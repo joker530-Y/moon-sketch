@@ -102,5 +102,5 @@ pub fn HeavyHitter::clear(self : HeavyHitter) -> Unit {
 /// Returns an independent copy. Use clear() on the tracker to reset it.
 pub fn HeavyHitter::sketch(self : HeavyHitter) -> CountMinSketch {
   let s = self.sketch
-  { ..s, table: s.table.copy(), }
+  { ..s, table: s.table.copy(), positions: s.positions.copy(), }
 }

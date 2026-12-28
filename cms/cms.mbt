@@ -31,6 +31,7 @@ struct CountMinSketch {
   version : Int32
   width : Int32
   depth : Int32
+  positions : FixedArray[Int32]
   table : FixedArray[UInt64]
   mut total : UInt64
 }
@@ -50,6 +51,7 @@ pub fn CountMinSketch::new(
   }
   {
     version: CMS_VERSION,
+    positions: FixedArray::make(depth, 0),
     width,
     depth,
     table: FixedArray::make(width * depth, 0UL),
@@ -81,34 +83,77 @@ pub fn CountMinSketch::with_error_bounds(
 }
 
 ///|
-// Legacy snapshots need both original hashes. New sketches hash each row
-// separately so matching two columns no longer determines every later row.
+priv enum Key {
+  Binary(Bytes)
+  Text(String)
+}
+
+///|
+// Compute the row positions once for both passes of a conservative
+// update. Read-only estimates do not modify the scratch buffer.
 fn CountMinSketch::legacy_pair(
   self : CountMinSketch,
-  data : Bytes,
+  key : Key,
 ) -> (UInt64, UInt64) {
-  if self.version == 1 {
-    @hash.hash_pair(data)
-  } else {
-    (0UL, 0UL)
+  if self.version != 1 {
+    return (0UL, 0UL)
+  }
+  match key {
+    Binary(b) => @hash.hash_pair(b)
+    Text(s) => @hash.hash_pair_string(s)
   }
 }
 
 ///|
-fn CountMinSketch::column_index(
+fn CountMinSketch::position(
   self : CountMinSketch,
   row : Int32,
-  data : Bytes,
+  key : Key,
   h1 : UInt64,
   h2 : UInt64,
 ) -> Int32 {
-  let w = self.width.to_uint64()
+  let seed = 0x243f6a8885a308d3UL + row.to_uint64()
   let hash = if self.version == 1 {
     h1 + row.to_uint64() * h2
   } else {
-    @hash.hash_bytes(data, seed=0x243f6a8885a308d3UL + row.to_uint64())
+    match key {
+      Binary(b) => @hash.hash_bytes(b, seed~)
+      Text(s) => @hash.hash_string(s, seed~)
+    }
   }
-  (hash % w).to_int()
+  row * self.width + (hash % self.width.to_uint64()).to_int()
+}
+
+///|
+fn CountMinSketch::update(
+  self : CountMinSketch,
+  key : Key,
+  count : UInt64,
+  conservative : Bool,
+) -> Unit {
+  let (h1, h2) = self.legacy_pair(key)
+  let mut minimum = MAX_COUNT
+  for row in 0..<self.depth {
+    let pos = self.position(row, key, h1, h2)
+    let old = self.table[pos]
+    if conservative {
+      self.positions[row] = pos
+      if old < minimum {
+        minimum = old
+      }
+    } else {
+      self.table[pos] = saturating_add(old, count)
+    }
+  }
+  if conservative {
+    let target = saturating_add(minimum, count)
+    for pos in self.positions {
+      if self.table[pos] < target {
+        self.table[pos] = target
+      }
+    }
+  }
+  self.total = saturating_add(self.total, count)
 }
 
 ///|
@@ -119,13 +164,7 @@ pub fn CountMinSketch::add_bytes(
   data : Bytes,
   count~ : UInt64 = 1UL,
 ) -> Unit {
-  let (h1, h2) = self.legacy_pair(data)
-  for r = 0; r < self.depth; r = r + 1 {
-    let col = self.column_index(r, data, h1, h2)
-    let pos = r * self.width + col
-    self.table[pos] = saturating_add(self.table[pos], count)
-  }
-  self.total = saturating_add(self.total, count)
+  self.update(Binary(data), count, false)
 }
 
 ///|
@@ -136,7 +175,7 @@ pub fn CountMinSketch::add_string(
   s : String,
   count~ : UInt64 = 1UL,
 ) -> Unit {
-  self.add_bytes(@hash.encode_string(s), count~)
+  self.update(Text(s), count, false)
 }
 
 ///|
@@ -148,24 +187,7 @@ pub fn CountMinSketch::add_conservative_bytes(
   data : Bytes,
   count~ : UInt64 = 1UL,
 ) -> Unit {
-  let (h1, h2) = self.legacy_pair(data)
-  let mut min_val = 0xffffffffffffffffUL
-  for r = 0; r < self.depth; r = r + 1 {
-    let col = self.column_index(r, data, h1, h2)
-    let v = self.table[r * self.width + col]
-    if v < min_val {
-      min_val = v
-    }
-  }
-  let target = saturating_add(min_val, count)
-  for r = 0; r < self.depth; r = r + 1 {
-    let col = self.column_index(r, data, h1, h2)
-    let pos = r * self.width + col
-    if self.table[pos] < target {
-      self.table[pos] = target
-    }
-  }
-  self.total = saturating_add(self.total, count)
+  self.update(Binary(data), count, true)
 }
 
 ///|
@@ -176,7 +198,7 @@ pub fn CountMinSketch::add_conservative_string(
   s : String,
   count~ : UInt64 = 1UL,
 ) -> Unit {
-  self.add_conservative_bytes(@hash.encode_string(s), count~)
+  self.update(Text(s), count, true)
 }
 
 ///|
@@ -185,16 +207,20 @@ pub fn CountMinSketch::estimate_bytes(
   self : CountMinSketch,
   data : Bytes,
 ) -> UInt64 {
-  let (h1, h2) = self.legacy_pair(data)
-  let mut min_val = 0xffffffffffffffffUL
-  for r = 0; r < self.depth; r = r + 1 {
-    let col = self.column_index(r, data, h1, h2)
-    let v = self.table[r * self.width + col]
-    if v < min_val {
-      min_val = v
+  self.estimate(Binary(data))
+}
+
+///|
+fn CountMinSketch::estimate(self : CountMinSketch, key : Key) -> UInt64 {
+  let (h1, h2) = self.legacy_pair(key)
+  let mut minimum = MAX_COUNT
+  for row in 0..<self.depth {
+    let value = self.table[self.position(row, key, h1, h2)]
+    if value < minimum {
+      minimum = value
     }
   }
-  min_val
+  minimum
 }
 
 ///|
@@ -203,7 +229,7 @@ pub fn CountMinSketch::estimate_string(
   self : CountMinSketch,
   s : String,
 ) -> UInt64 {
-  self.estimate_bytes(@hash.encode_string(s))
+  self.estimate(Text(s))
 }
 
 ///|

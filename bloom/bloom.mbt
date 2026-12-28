@@ -18,7 +18,7 @@ pub suberror BloomError {
 struct BloomFilter {
   bit_count : Int32
   hash_count : Int32
-  words : FixedArray[UInt64]
+  bits : FixedArray[Byte]
 }
 
 ///|
@@ -90,21 +90,21 @@ pub fn BloomFilter::with_params(
     raise InvalidParameter("hash_count must be > 0")
   }
   let word_count = 1 + (bit_count - 1) / 64
-  { bit_count, hash_count, words: FixedArray::make(word_count, 0UL), }
+  { bit_count, hash_count, bits: FixedArray::make(word_count * 8, 0), }
 }
 
 ///|
 fn BloomFilter::set_bit(self : BloomFilter, index : Int32) -> Unit {
-  let word_idx = index / 64
-  let bit_idx = index % 64
-  self.words[word_idx] = self.words[word_idx] | (1UL << bit_idx)
+  let byte_idx = index / 8
+  let bit_idx = index % 8
+  self.bits[byte_idx] = self.bits[byte_idx] | (1 << bit_idx).to_byte()
 }
 
 ///|
 fn BloomFilter::get_bit(self : BloomFilter, index : Int32) -> Bool {
-  let word_idx = index / 64
-  let bit_idx = index % 64
-  ((self.words[word_idx] >> bit_idx) & 1UL) != 0UL
+  let byte_idx = index / 8
+  let bit_idx = index % 8
+  (self.bits[byte_idx] & (1 << bit_idx).to_byte()) != 0
 }
 
 ///|
@@ -146,7 +146,8 @@ pub fn BloomFilter::add_bytes(self : BloomFilter, data : Bytes) -> Unit {
 ///|
 /// Inserts a UTF-8 string into the filter.
 pub fn BloomFilter::add_string(self : BloomFilter, s : String) -> Unit {
-  self.add_bytes(@hash.encode_string(s))
+  let (h1, h2) = @hash.hash_pair_string(s)
+  self.add_hashes(h1, h2)
 }
 
 ///|
@@ -159,7 +160,8 @@ pub fn BloomFilter::contains_bytes(self : BloomFilter, data : Bytes) -> Bool {
 ///|
 /// Returns `true` if `s` may be in the set; `false` guarantees absence.
 pub fn BloomFilter::contains_string(self : BloomFilter, s : String) -> Bool {
-  self.contains_bytes(@hash.encode_string(s))
+  let (h1, h2) = @hash.hash_pair_string(s)
+  self.contains_hashes(h1, h2)
 }
 
 ///|
@@ -178,9 +180,9 @@ pub fn BloomFilter::hash_count(self : BloomFilter) -> Int32 {
 /// Total number of set (1) bits in the underlying bitset.
 pub fn BloomFilter::set_bits(self : BloomFilter) -> Int32 {
   let mut total = 0
-  let len = self.words.length()
+  let len = self.bits.length()
   for i = 0; i < len; i = i + 1 {
-    total += self.words[i].popcnt()
+    total += self.bits[i].popcnt()
   }
   total
 }
@@ -209,14 +211,14 @@ pub fn BloomFilter::estimated_fp_rate(self : BloomFilter) -> Double {
 ///|
 /// Clears all bits in the filter, preserving its capacity and hash count.
 pub fn BloomFilter::clear(self : BloomFilter) -> Unit {
-  let len = self.words.length()
+  let len = self.bits.length()
   for i = 0; i < len; i = i + 1 {
-    self.words[i] = 0UL
+    self.bits[i] = 0
   }
 }
 
 ///|
-/// Raw word-array byte size used by the bitset.
+/// Raw byte-array byte size used by the bitset.
 pub fn BloomFilter::memory_bytes(self : BloomFilter) -> Int32 {
-  self.words.length() * 8
+  self.bits.length()
 }

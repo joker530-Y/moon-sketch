@@ -66,3 +66,18 @@ test "word boundaries preserve membership and logical size" {
     }
   }
 }
+
+///|
+test "MBFM v1 little-endian word boundaries survive a string update" {
+  let raw = Bytes::from_array([
+    77, 66, 70, 77, 1, 65, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0,
+    128, 1, 0, 0, 0, 0, 0, 0, 0,
+  ])
+  let b = @bloom.BloomFilter::from_bytes(raw)
+  assert_eq(b.set_bits(), 3)
+  assert_eq(b.to_bytes(), raw)
+  let a = @bloom.BloomFilter::from_bytes(raw)
+  b.add_string("abc")
+  a.add_bytes(b"abc")
+  assert_eq(b.to_bytes(), a.to_bytes())
+}

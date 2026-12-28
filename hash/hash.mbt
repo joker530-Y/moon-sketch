@@ -42,7 +42,17 @@ pub fn hash_bytes(data : Bytes, seed~ : UInt64 = 0UL) -> UInt64 {
 ///|
 /// Deterministic seeded 64-bit hash for UTF-8 encoded strings.
 pub fn hash_string(s : String, seed~ : UInt64 = 0UL) -> UInt64 {
-  hash_bytes(@utf8.encode(s), seed~)
+  // ASCII code units already have their UTF-8 byte values. Fall back to
+  // the canonical encoder for non-ASCII, including surrogate pairs.
+  let mut h = FNV_OFFSET_BASIS ^ splitmix64(seed)
+  for i in 0..<s.length() {
+    let u = s[i]
+    if u.to_int() >= 128 {
+      return hash_bytes(@utf8.encode(s), seed~)
+    }
+    h = (h ^ u.to_uint64()) * FNV_PRIME
+  }
+  splitmix64(h ^ s.length().to_uint64())
 }
 
 ///|
@@ -64,7 +74,10 @@ pub fn hash_pair(data : Bytes) -> (UInt64, UInt64) {
 ///|
 /// Returns two independent 64-bit hashes `(h1, h2)` for a UTF-8 string.
 pub fn hash_pair_string(s : String) -> (UInt64, UInt64) {
-  hash_pair(@utf8.encode(s))
+  (
+    hash_string(s, seed=0x243f6a8885a308d3UL),
+    hash_string(s, seed=0x13198a2e03707344UL) | 1UL,
+  )
 }
 
 ///|

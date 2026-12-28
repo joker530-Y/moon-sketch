@@ -19,9 +19,9 @@ pub fn BloomFilter::merge(
       actual_hashes=other.hash_count,
     )
   }
-  let len = self.words.length()
+  let len = self.bits.length()
   for i = 0; i < len; i = i + 1 {
-    self.words[i] = self.words[i] | other.words[i]
+    self.bits[i] = self.bits[i] | other.bits[i]
   }
 }
 
@@ -29,14 +29,14 @@ pub fn BloomFilter::merge(
 /// Serializes the filter into a compact little-endian binary snapshot.
 /// Format: 4-byte magic (`MBFM`) | 1-byte version | u32 bit_count | u32 hash_count | u32 word_count | words[u64].
 pub fn BloomFilter::to_bytes(self : BloomFilter) -> Bytes {
-  let word_count = self.words.length()
+  let word_count = self.bits.length() / 8
   let buf = @buffer.Buffer(capacity=17 + word_count * 8)
   @hash.write_header(buf, BLOOM_MAGIC, BLOOM_VERSION)
   @hash.write_u32_le(buf, self.bit_count.reinterpret_as_uint())
   @hash.write_u32_le(buf, self.hash_count.reinterpret_as_uint())
   @hash.write_u32_le(buf, word_count.reinterpret_as_uint())
-  for i = 0; i < word_count; i = i + 1 {
-    @hash.write_u64_le(buf, self.words[i])
+  for byte in self.bits {
+    buf.write_byte(byte)
   }
   buf.to_bytes()
 }
@@ -69,16 +69,15 @@ pub fn BloomFilter::from_bytes(data : Bytes) -> BloomFilter raise BloomError {
   if off + word_count * 8 != data.length() {
     raise SerializationError("snapshot byte length mismatch")
   }
-  let words = FixedArray::make(word_count, 0UL)
-  for i = 0; i < word_count; i = i + 1 {
-    words[i] = @hash.read_u64_le(data, off) catch {
-      e => raise SerializationError(e.to_string())
+  // Keep 64-bit word alignment in MBFM v1, including zero padding.
+  let bits = FixedArray::make(word_count * 8, (0 : Byte))
+  for i in 0..<bits.length() {
+    let remaining = bit_count - i * 8
+    if remaining < 8 &&
+      data[off + i].to_int() >> (if remaining > 0 { remaining } else { 0 }) != 0 {
+      raise SerializationError("nonzero padding bits")
     }
-    off += 8
+    bits[i] = data[off + i]
   }
-  let used = bit_count % 64
-  if used != 0 && words[word_count - 1] >> used != 0UL {
-    raise SerializationError("nonzero padding bits")
-  }
-  { bit_count, hash_count, words, }
+  { bit_count, hash_count, bits, }
 }

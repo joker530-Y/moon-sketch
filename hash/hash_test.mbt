@@ -124,3 +124,14 @@ test "offset addition cannot wrap past the end of a buffer" {
     },
   )
 }
+
+///|
+test "string hashing matches UTF-8 byte protocol for ASCII and Unicode" {
+  for s in ["", "1", "user:123", "abc\u0000", "abcé", "月亮🌍"] {
+    let data = @hash.encode_string(s)
+    for seed in [0UL, 1UL, 0xffffffffffffffffUL] {
+      assert_eq(@hash.hash_string(s, seed~), @hash.hash_bytes(data, seed~))
+    }
+    assert_eq(@hash.hash_pair_string(s), @hash.hash_pair(data))
+  }
+}

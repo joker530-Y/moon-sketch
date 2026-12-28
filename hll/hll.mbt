@@ -74,7 +74,7 @@ pub fn HyperLogLog::add_bytes(self : HyperLogLog, data : Bytes) -> Unit {
 ///|
 /// Inserts a UTF-8 string into the estimator.
 pub fn HyperLogLog::add_string(self : HyperLogLog, s : String) -> Unit {
-  self.add_bytes(@hash.encode_string(s))
+  self.add_hash(@hash.hash_string(s, seed=0x6a09e667f3bcc908UL))
 }
 
 ///|
