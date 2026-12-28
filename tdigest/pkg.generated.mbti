@@ -1,0 +1,33 @@
+// Generated file, DON'T EDIT IT
+package "joker530-y/moon-sketch/tdigest"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror TDigestError {
+  InvalidParameter(String)
+  EmptyDigest
+}
+
+// Types and methods
+type TDigest
+pub fn TDigest::add(Self, Double, weight? : Double) -> Unit raise TDigestError
+pub fn TDigest::cdf(Self, Double) -> Double raise TDigestError
+pub fn TDigest::centroid_count(Self) -> Int32
+pub fn TDigest::clear(Self) -> Unit
+pub fn TDigest::compress(Self) -> Unit
+pub fn TDigest::max(Self) -> Double raise TDigestError
+pub fn TDigest::memory_bytes(Self) -> Int32
+pub fn TDigest::min(Self) -> Double raise TDigestError
+pub fn TDigest::new(compression? : Double) -> Self raise TDigestError
+pub fn TDigest::quantile(Self, Double) -> Double raise TDigestError
+pub fn TDigest::total_weight(Self) -> Double
+
+// Type aliases
+
+// Traits

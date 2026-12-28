@@ -1,0 +1,257 @@
+///|
+#derive(Eq, Debug)
+pub suberror TDigestError {
+  InvalidParameter(String)
+  EmptyDigest
+}
+
+///|
+priv struct Centroid {
+  mean : Double
+  weight : Double
+}
+
+///|
+/// Weighted streaming quantiles. Larger compression retains more centroids.
+struct TDigest {
+  compression : Double
+  mut points : Array[Centroid]
+  mut pending : Int32
+  mut total : Double
+  mut low : Double
+  mut high : Double
+}
+
+///|
+pub fn TDigest::new(
+  compression~ : Double = 100.0,
+) -> TDigest raise TDigestError {
+  if !compression.is_finite() || compression < 10.0 {
+    raise InvalidParameter("compression must be finite and >= 10")
+  }
+  { compression, points: [], pending: 0, total: 0.0, low: 0.0, high: 0.0, }
+}
+
+///|
+pub fn TDigest::clear(self : TDigest) -> Unit {
+  self.points = []
+  self.pending = 0
+  self.total = 0.0
+  self.low = 0.0
+  self.high = 0.0
+}
+
+///|
+pub fn TDigest::total_weight(self : TDigest) -> Double {
+  self.total
+}
+
+///|
+pub fn TDigest::min(self : TDigest) -> Double raise TDigestError {
+  if self.total == 0.0 {
+    raise EmptyDigest
+  }
+  self.low
+}
+
+///|
+pub fn TDigest::max(self : TDigest) -> Double raise TDigestError {
+  if self.total == 0.0 {
+    raise EmptyDigest
+  }
+  self.high
+}
+
+///|
+pub fn TDigest::add(
+  self : TDigest,
+  value : Double,
+  weight~ : Double = 1.0,
+) -> Unit raise TDigestError {
+  if !value.is_finite() || weight <= 0.0 || !(self.total + weight).is_finite() {
+    raise InvalidParameter(
+      "expected finite value, positive weight and finite total",
+    )
+  }
+  if self.total == 0.0 || value < self.low {
+    self.low = value
+  }
+  if self.total == 0.0 || value > self.high {
+    self.high = value
+  }
+  self.total += weight
+  self.points.push({ mean: value, weight, })
+  self.pending += 1
+  if self.pending.to_double() >= self.compression * 8.0 {
+    self.compress()
+  }
+}
+
+///|
+/// Active centroid payload, including pending samples, excluding allocator overhead.
+pub fn TDigest::memory_bytes(self : TDigest) -> Int32 {
+  self.points.length() * 16
+}
+
+///|
+/// Number of centroids after flushing buffered observations.
+pub fn TDigest::centroid_count(self : TDigest) -> Int32 {
+  self.compress()
+  self.points.length()
+}
+
+// Avoid overflowing b-a when endpoints have opposite signs.
+
+///|
+fn interpolate(a : Double, b : Double, t : Double) -> Double {
+  if t <= 0.0 {
+    return a
+  }
+  if t >= 1.0 {
+    return b
+  }
+  if a < 0.0 && b > 0.0 {
+    a * (1.0 - t) + b * t
+  } else {
+    a + (b - a) * t
+  }
+}
+
+// Invert k(q) = delta * asin(2q - 1) / (2*pi) at k(left) + 1.
+// Clamp before sin so the final interval cannot fold back.
+
+///|
+fn limit(left : Double, delta : Double) -> Double {
+  let angle = @math.asin(2.0 * left.clamp(min=0.0, max=1.0) - 1.0) +
+    2.0 * @math.PI / delta
+  if angle >= @math.PI / 2.0 {
+    1.0
+  } else {
+    (@math.sin(angle) + 1.0) / 2.0
+  }
+}
+
+///|
+/// Sort and greedily merge adjacent observations subject to the K1 scale.
+/// A pre-weighted observation is indivisible even if it exceeds one interval.
+pub fn TDigest::compress(self : TDigest) -> Unit {
+  if self.pending == 0 {
+    return
+  }
+  self.points.sort_by(fn(a, b) { a.mean.compare(b.mean) })
+  let out = []
+  let mut current = self.points[0]
+  let mut before = 0.0
+  let mut end = limit(0.0, self.compression)
+  for i in 1..<self.points.length() {
+    let next = self.points[i]
+    let weight = current.weight + next.weight
+    if (before + weight) / self.total <= end && weight.is_finite() {
+      current = {
+        mean: interpolate(current.mean, next.mean, next.weight / weight),
+        weight,
+      }
+    } else {
+      out.push(current)
+      before += current.weight
+      end = limit(before / self.total, self.compression)
+      current = next
+    }
+  }
+  out.push(current)
+  self.points = out
+  self.pending = 0
+}
+
+///|
+/// Interpolate between centroid mid-ranks, anchored at the exact extrema.
+/// Empty digests raise EmptyDigest.
+pub fn TDigest::quantile(
+  self : TDigest,
+  q : Double,
+) -> Double raise TDigestError {
+  if !(q >= 0.0 && q <= 1.0) {
+    raise InvalidParameter("q must be in [0,1]")
+  }
+  if self.total == 0.0 {
+    raise EmptyDigest
+  }
+  if q == 0.0 {
+    return self.low
+  }
+  if q == 1.0 {
+    return self.high
+  }
+  self.compress()
+  let mut rank = 0.0
+  let mut value = self.low
+  let mut mass = 0.0
+  for c in self.points {
+    let w = c.weight / self.total
+    let mid = mass + w * 0.5
+    if q <= mid {
+      return interpolate(value, c.mean, (q - rank) / (mid - rank))
+    }
+    rank = mid
+    value = c.mean
+    mass += w
+  }
+  interpolate(value, self.high, (q - rank) / (1.0 - rank))
+}
+
+///|
+fn fraction(x : Double, a : Double, b : Double) -> Double {
+  if (b - a).is_inf() {
+    (x * 0.5 - a * 0.5) / (b * 0.5 - a * 0.5)
+  } else {
+    (x - a) / (b - a)
+  }
+}
+
+///|
+/// Interpolated rank. Ties receive half their mass.
+pub fn TDigest::cdf(self : TDigest, x : Double) -> Double raise TDigestError {
+  if x.is_nan() {
+    raise InvalidParameter("x cannot be NaN")
+  }
+  if self.total == 0.0 {
+    raise EmptyDigest
+  }
+  if x < self.low {
+    return 0.0
+  }
+  if x > self.high {
+    return 1.0
+  }
+  if self.low == self.high {
+    return 0.5
+  }
+  self.compress()
+  let mut mass = 0.0
+  let mut rank = 0.0
+  let mut value = self.low
+  for i, c in self.points {
+    let w = c.weight / self.total
+    let mid = mass + w * 0.5
+    if x == c.mean {
+      let mut tied = w
+      for j in (i + 1)..<self.points.length() {
+        if self.points[j].mean != x {
+          break
+        }
+        tied += self.points[j].weight / self.total
+      }
+      return (mass + tied * 0.5).clamp(min=0.0, max=1.0)
+    }
+    if x < c.mean {
+      return interpolate(rank, mid, fraction(x, value, c.mean)).clamp(
+        min=0.0,
+        max=1.0,
+      )
+    }
+    rank = mid
+    value = c.mean
+    mass += w
+  }
+  interpolate(rank, 1.0, fraction(x, value, self.high)).clamp(min=0.0, max=1.0)
+}
