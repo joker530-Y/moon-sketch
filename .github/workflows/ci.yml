@@ -8,7 +8,13 @@ on:
 
 jobs:
   ci:
-    name: check, build, test
+    name: check, build, test (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [wasm, wasm-gc, js, native]
+    env:
+      TARGET: ${{ matrix.target }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,14 +25,25 @@ jobs:
       - name: Show MoonBit version
         run: moon version --all
 
+      - name: Check formatting and generated interfaces
+        if: matrix.target == 'wasm'
+        run: |
+          moon fmt --check
+          moon info
+          git diff --exit-code
+          test -z "$(git ls-files --others --exclude-standard -- '*pkg.generated.mbti')"
+
       - name: Check (deny warnings)
-        run: moon check --deny-warn
+        run: moon check --deny-warn --target "$TARGET"
 
       - name: Build
-        run: moon build
+        run: moon build --target "$TARGET"
 
       - name: Test
-        run: moon test
+        run: moon test --target "$TARGET"
 
       - name: Run demo
-        run: moon run cmd/demo
+        run: moon run cmd/demo --target "$TARGET"
+
+      - name: Run accuracy and storage benchmark
+        run: moon run cmd/bench --target "$TARGET" --release
