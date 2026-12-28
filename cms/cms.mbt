@@ -1,4 +1,16 @@
 ///|
+const MAX_COUNT : UInt64 = 0xffffffffffffffffUL
+
+///|
+fn saturating_add(a : UInt64, b : UInt64) -> UInt64 {
+  if b > MAX_COUNT - a {
+    MAX_COUNT
+  } else {
+    a + b
+  }
+}
+
+///|
 /// Errors raised by `CountMinSketch` operations.
 #derive(Eq, Debug)
 pub suberror CmsError {
@@ -100,6 +112,7 @@ fn CountMinSketch::column_index(
 }
 
 ///|
+/// Saturates counters and total at UInt64 maximum.
 /// Adds `count` occurrences of `data` using standard Count-Min updates.
 pub fn CountMinSketch::add_bytes(
   self : CountMinSketch,
@@ -110,12 +123,13 @@ pub fn CountMinSketch::add_bytes(
   for r = 0; r < self.depth; r = r + 1 {
     let col = self.column_index(r, data, h1, h2)
     let pos = r * self.width + col
-    self.table[pos] = self.table[pos] + count
+    self.table[pos] = saturating_add(self.table[pos], count)
   }
-  self.total += count
+  self.total = saturating_add(self.total, count)
 }
 
 ///|
+/// Saturates counters and total at UInt64 maximum.
 /// Adds `count` occurrences of UTF-8 string `s` using standard updates.
 pub fn CountMinSketch::add_string(
   self : CountMinSketch,
@@ -126,6 +140,7 @@ pub fn CountMinSketch::add_string(
 }
 
 ///|
+/// Saturates counters and total at UInt64 maximum.
 /// Adds `count` occurrences of `data` using Conservative Update:
 /// only raises counters below `min_row_count + count`, lowering overestimation.
 pub fn CountMinSketch::add_conservative_bytes(
@@ -142,7 +157,7 @@ pub fn CountMinSketch::add_conservative_bytes(
       min_val = v
     }
   }
-  let target = min_val + count
+  let target = saturating_add(min_val, count)
   for r = 0; r < self.depth; r = r + 1 {
     let col = self.column_index(r, data, h1, h2)
     let pos = r * self.width + col
@@ -150,10 +165,11 @@ pub fn CountMinSketch::add_conservative_bytes(
       self.table[pos] = target
     }
   }
-  self.total += count
+  self.total = saturating_add(self.total, count)
 }
 
 ///|
+/// Saturates counters and total at UInt64 maximum.
 /// Adds `count` occurrences of UTF-8 string `s` using Conservative Update.
 pub fn CountMinSketch::add_conservative_string(
   self : CountMinSketch,
@@ -222,4 +238,33 @@ pub fn CountMinSketch::clear(self : CountMinSketch) -> Unit {
 /// Raw counter-table byte size (`width * depth * 8`).
 pub fn CountMinSketch::memory_bytes(self : CountMinSketch) -> Int32 {
   self.table.length() * 8
+}
+
+///|
+/// Reject overflow before modifying the sketch. Each cell is at most total.
+pub fn CountMinSketch::add_checked_bytes(
+  self : CountMinSketch,
+  data : Bytes,
+  count~ : UInt64 = 1UL,
+  conservative~ : Bool = false,
+) -> Unit raise CmsError {
+  if count > MAX_COUNT - self.total {
+    raise InvalidParameter("count overflow")
+  }
+  if conservative {
+    self.add_conservative_bytes(data, count~)
+  } else {
+    self.add_bytes(data, count~)
+  }
+}
+
+///|
+/// Checked UTF-8 update, optionally using conservative counters.
+pub fn CountMinSketch::add_checked_string(
+  self : CountMinSketch,
+  key : String,
+  count~ : UInt64 = 1UL,
+  conservative~ : Bool = false,
+) -> Unit raise CmsError {
+  self.add_checked_bytes(@hash.encode_string(key), count~, conservative~)
 }

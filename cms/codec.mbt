@@ -22,6 +22,10 @@ pub fn CountMinSketch::merge(
       actual_depth=other.depth,
     )
   }
+  // Every cell is bounded by its sketch total, including after restore.
+  if other.total > MAX_COUNT - self.total {
+    raise InvalidParameter("merged count overflow")
+  }
   let len = self.table.length()
   for i = 0; i < len; i = i + 1 {
     self.table[i] = self.table[i] + other.table[i]

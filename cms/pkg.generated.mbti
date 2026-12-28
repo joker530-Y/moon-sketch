@@ -19,6 +19,8 @@ pub suberror CmsError {
 // Types and methods
 type CountMinSketch
 pub fn CountMinSketch::add_bytes(Self, Bytes, count? : UInt64) -> Unit
+pub fn CountMinSketch::add_checked_bytes(Self, Bytes, count? : UInt64, conservative? : Bool) -> Unit raise CmsError
+pub fn CountMinSketch::add_checked_string(Self, String, count? : UInt64, conservative? : Bool) -> Unit raise CmsError
 pub fn CountMinSketch::add_conservative_bytes(Self, Bytes, count? : UInt64) -> Unit
 pub fn CountMinSketch::add_conservative_string(Self, String, count? : UInt64) -> Unit
 pub fn CountMinSketch::add_string(Self, String, count? : UInt64) -> Unit
