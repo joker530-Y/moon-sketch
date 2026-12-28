@@ -67,3 +67,19 @@ test "reject invalid weights, nonfinite fields, unsorted means and inconsistent 
   bytes[13 + 7] = 0x41
   assert_true(rejected(Bytes::from_array(bytes)))
 }
+
+///|
+test "invalid v2 histogram and point flags fail closed" {
+  let d = @tdigest.TDigest::new()
+  d.add(5.0, weight=2.0)
+  let raw = d.to_bytes()
+  assert_eq(raw[4], b'\x02')
+  for i in [raw.length() - 2, raw.length() - 1] {
+    let bytes = raw.to_array()
+    bytes[i] = 2
+    assert_true(rejected(Bytes::from_array(bytes)))
+  }
+  let bad = raw.to_array()
+  bad[bad.length() - 1] = 0
+  assert_true(rejected(Bytes::from_array(bad)))
+}

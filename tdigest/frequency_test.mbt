@@ -39,3 +39,20 @@ test "legacy v1 centroids keep their interpolation and bytes" {
   assert_eq(d.to_bytes(), raw)
   assert_true((d.quantile(0.95) - 91.0).abs() < 1.0e-9)
 }
+
+///|
+test "a dominant point keeps its rank interval beyond the histogram limit" {
+  let d = @tdigest.TDigest::new()
+  for i in 0..<200 {
+    d.add(i.to_double())
+  }
+  d.add(1000.0, weight=10000.0)
+  for i in 0..<200 {
+    d.add(2000.0 + i.to_double())
+  }
+  for s in [d, @tdigest.TDigest::from_bytes(d.to_bytes())] {
+    assert_eq(s.quantile(0.1), 1000.0)
+    assert_eq(s.quantile(0.95), 1000.0)
+    assert_true((s.cdf(500.0) - 200.0 / 10400.0).abs() < 0.001)
+  }
+}

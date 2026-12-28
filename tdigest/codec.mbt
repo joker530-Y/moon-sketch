@@ -1,10 +1,13 @@
 ///|
-/// MTDG v1 (centroids) and v2 (exact integer frequencies), little endian: magic + version, compression, total, min, max
-/// (four f64s), u32 count, then sorted (mean, weight) f64 pairs.
+/// MTDG: magic, version, four little-endian f64s (compression, total,
+/// min, max), u32 count, then sorted (mean, weight) f64 pairs.
+/// v2 appends a histogram mode byte and one point-mass flag per pair.
+/// Plain compressed summaries retain the original v1 encoding.
 pub fn TDigest::to_bytes(self : TDigest) -> Bytes {
   self.compress()
   let buf = @buffer.Buffer()
-  @hash.write_header(buf, "MTDG", if self.frequencies { 2 } else { 1 })
+  let tagged = self.frequencies || self.points.any(fn(c) { c.atom })
+  @hash.write_header(buf, "MTDG", if tagged { 2 } else { 1 })
   @hash.write_f64_le(buf, self.compression)
   @hash.write_f64_le(buf, self.total)
   @hash.write_f64_le(buf, self.low)
@@ -13,6 +16,12 @@ pub fn TDigest::to_bytes(self : TDigest) -> Bytes {
   for c in self.points {
     @hash.write_f64_le(buf, c.mean)
     @hash.write_f64_le(buf, c.weight)
+  }
+  if tagged {
+    buf.write_byte(if self.frequencies { 1 } else { 0 })
+    for c in self.points {
+      buf.write_byte(if c.atom { 1 } else { 0 })
+    }
   }
   buf.to_bytes()
 }
@@ -31,8 +40,8 @@ fn read_double(data : Bytes, offset : Int32) -> Double raise TDigestError {
 ///|
 /// Reject malformed lengths before allocating centroid storage.
 pub fn TDigest::from_bytes(data : Bytes) -> TDigest raise TDigestError {
-  let frequencies = data.length() >= 5 && data[4] == 2
-  let off = @hash.check_header(data, "MTDG", if frequencies { 2 } else { 1 }) catch {
+  let tagged = data.length() >= 5 && data[4] == 2
+  let off = @hash.check_header(data, "MTDG", if tagged { 2 } else { 1 }) catch {
     e => raise SerializationError(e.to_string())
   }
   let compression = read_double(data, off)
@@ -44,9 +53,17 @@ pub fn TDigest::from_bytes(data : Bytes) -> TDigest raise TDigestError {
   }
   let start = off + 36
   let len = data.length() - start
-  if len % 16 != 0 || count != (len / 16).reinterpret_as_uint() {
+  let stride = if tagged { 17 } else { 16 }
+  let payload = if tagged { len - 1 } else { len }
+  let n = payload / stride
+  if payload < 0 || payload % stride != 0 || count != n.reinterpret_as_uint() {
     raise SerializationError("centroid count does not match length")
   }
+  let flags = start + 16 * n
+  if tagged && data[flags] > 1 {
+    raise SerializationError("invalid histogram flag")
+  }
+  let frequencies = tagged && data[flags] == 1
   if compression < 10.0 ||
     low > high ||
     total < 0.0 ||
@@ -57,7 +74,7 @@ pub fn TDigest::from_bytes(data : Bytes) -> TDigest raise TDigestError {
   let points = []
   let mut previous = low
   let mut sum = 0.0
-  for i in 0..<(len / 16) {
+  for i in 0..<n {
     let mean = read_double(data, start + i * 16)
     let weight = read_double(data, start + i * 16 + 8)
     if mean < previous || mean > high || weight <= 0.0 {
@@ -66,7 +83,14 @@ pub fn TDigest::from_bytes(data : Bytes) -> TDigest raise TDigestError {
     if frequencies && (weight.trunc() != weight || (i > 0 && mean == previous)) {
       raise SerializationError("invalid frequency bin")
     }
-    points.push({ mean, weight, })
+    let flag : Byte = if tagged { data[flags + 1 + i] } else { 0 }
+    let atom = flag == 1
+    if flag > 1 ||
+      (atom && (weight < 2.0 || weight.trunc() != weight)) ||
+      (frequencies && atom != (weight >= 2.0)) {
+      raise SerializationError("invalid point mass flag")
+    }
+    points.push({ mean, weight, atom, })
     previous = mean
     sum += weight
   }
@@ -75,7 +99,7 @@ pub fn TDigest::from_bytes(data : Bytes) -> TDigest raise TDigestError {
     raise SerializationError("inconsistent total weight")
   }
   if frequencies &&
-    len > 0 &&
+    n > 0 &&
     (
       points[0].mean != low ||
       previous != high ||

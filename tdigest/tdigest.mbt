@@ -8,6 +8,7 @@ pub suberror TDigestError {
 
 ///|
 priv struct Centroid {
+  atom : Bool
   mean : Double
   weight : Double
 }
@@ -94,7 +95,11 @@ pub fn TDigest::add(
     self.frequencies = false
   }
   self.total += weight
-  self.points.push({ mean: value, weight, })
+  self.points.push({
+    mean: value,
+    weight,
+    atom: weight >= 2.0 && weight.trunc() == weight,
+  })
   self.pending += 1
   if self.pending.to_double() >= self.compression * 8.0 {
     self.compress()
@@ -102,9 +107,9 @@ pub fn TDigest::add(
 }
 
 ///|
-/// Active centroid payload, including pending samples, excluding allocator overhead.
+/// Two doubles and one logical point-mass flag per centroid, including pending samples, excluding allocator overhead.
 pub fn TDigest::memory_bytes(self : TDigest) -> Int32 {
-  self.points.length() * 16
+  self.points.length() * 17
 }
 
 ///|
@@ -168,6 +173,7 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
     for c in self.points {
       if n > 0 && self.points[n - 1].mean == c.mean {
         self.points[n - 1] = {
+          atom: true,
           mean: c.mean,
           weight: self.points[n - 1].weight + c.weight,
         }
@@ -192,6 +198,7 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
     let weight = current.weight + next.weight
     if (before + weight) / self.total <= end && weight.is_finite() {
       current = {
+        atom: current.mean == next.mean && current.atom && next.atom,
         mean: interpolate(current.mean, next.mean, next.weight / weight),
         weight,
       }
@@ -208,7 +215,8 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
 }
 
 ///|
-/// Interpolate between centroid mid-ranks, anchored at the exact extrema.
+/// Use expanded-sample type 7 for exact frequencies. In compressed mode
+/// interpolate between centroid mid-ranks, preserving repeated point masses.
 /// Empty digests raise EmptyDigest.
 pub fn TDigest::quantile(
   self : TDigest,
@@ -248,10 +256,14 @@ pub fn TDigest::quantile(
   for c in self.points {
     let w = c.weight / self.total
     let mid = mass + w * 0.5
-    if q <= mid {
-      return interpolate(value, c.mean, (q - rank) / (mid - rank))
+    let left = if c.atom { mass } else { mid }
+    if q <= left {
+      return interpolate(value, c.mean, (q - rank) / (left - rank))
     }
-    rank = mid
+    rank = if c.atom { mass + w } else { mid }
+    if q <= rank {
+      return c.mean
+    }
     value = c.mean
     mass += w
   }
@@ -316,12 +328,13 @@ pub fn TDigest::cdf(self : TDigest, x : Double) -> Double raise TDigestError {
       return (mass + tied * 0.5).clamp(min=0.0, max=1.0)
     }
     if x < c.mean {
-      return interpolate(rank, mid, fraction(x, value, c.mean)).clamp(
+      let left = if c.atom { mass } else { mid }
+      return interpolate(rank, left, fraction(x, value, c.mean)).clamp(
         min=0.0,
         max=1.0,
       )
     }
-    rank = mid
+    rank = if c.atom { mass + w } else { mid }
     value = c.mean
     mass += w
   }
