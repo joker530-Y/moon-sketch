@@ -106,7 +106,7 @@ test "frozen MTDG v1 and v2 preserve mid-ranks across large gaps" {
     assert_eq(prior.to_bytes(), raw)
     prior.add(102.0, weight=0.5)
     let upgraded = prior.to_bytes()
-    assert_eq(upgraded[4], b'\x03')
+    assert_eq(upgraded[4], b'\x04')
     let restored = @tdigest.TDigest::from_bytes(upgraded)
     assert_eq(restored.quantile(0.45), prior.quantile(0.45))
     assert_eq(restored.to_bytes(), upgraded)
@@ -118,5 +118,32 @@ test "frozen MTDG v1 and v2 preserve mid-ranks across large gaps" {
       assert_true((s.cdf(10.0) - 0.3977272727272727).abs() < 1.0e-10)
       assert_eq(s.to_bytes(), raw)
     }
+  }
+}
+
+///|
+test "published 0.1.0 v3 preserves outlier interpolation until mutation" {
+  // Captured from the published JS Release writer with weights
+  // 800.5, 100.5, 50.5, 43.5, then five unit observations.
+  let json : Json = {
+    "base64": "TVRERwMAAAAAAABZQAAAAAAAQI9AAAAAAAAAJEAAAAAAiIQuQQkAAAAAAAAAAAAkQAAAAAAABIlAAAAAAAAAJkAAAAAAACBZQAAAAAAAQI9AAAAAAABASUAAAAAAAEiPQAAAAAAAwEVAAAAAAICELkEAAAAAAADwPwAAAACChC5BAAAAAAAA8D8AAAAAhIQuQQAAAAAAAPA/AAAAAIaELkEAAAAAAADwPwAAAACIhC5BAAAAAAAA8D8AAAAAAAAAAAAA",
+  }
+  let original = @tdigest.TDigest::from_json(json)
+  let raw = original.to_bytes()
+  assert_eq(raw[4], b'\x03')
+  for d in [original, @tdigest.TDigest::from_bytes(raw)] {
+    d.merge(@tdigest.TDigest::new())
+    assert_true((d.quantile(0.9) - 656.1423841059602).abs() < 1.0e-10)
+    assert_true((d.cdf(500.0) - 0.8880801314459049).abs() < 1.0e-12)
+    assert_eq(d.to_bytes(), raw)
+    assert_eq(d.to_json(), json)
+    d.add(10.0)
+    let upgraded = d.to_bytes()
+    assert_eq(upgraded[4], b'\x04')
+    assert_true(d.quantile(0.9) < 12.0)
+    assert_eq(
+      @tdigest.TDigest::from_bytes(upgraded).quantile(0.9),
+      d.quantile(0.9),
+    )
   }
 }

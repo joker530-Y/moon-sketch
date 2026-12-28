@@ -19,6 +19,7 @@ struct TDigest {
   compression : Double
   // Old bytes do not distinguish P2.2 mid-ranks from P2.2.1 gaps.
   mut wire : Int32
+  mut span : Double
   p221_gaps : Bool
   mut frequencies : Bool
   mut points : Array[Centroid]
@@ -40,7 +41,8 @@ pub fn TDigest::new(
   }
   {
     compression,
-    wire: 3,
+    wire: 4,
+    span: 0.0,
     p221_gaps: false,
     frequencies: true,
     points: [],
@@ -59,7 +61,7 @@ pub fn TDigest::clear(self : TDigest) -> Unit {
   if self.reads != 0 {
     self.invalidate()
   }
-  self.wire = 3
+  self.wire = 4
   self.frequencies = true
   self.points = []
   self.pending = 0
@@ -111,7 +113,7 @@ pub fn TDigest::add(
   if self.reads != 0 {
     self.invalidate()
   }
-  self.wire = 3
+  self.wire = 4
   if self.total == 0.0 || value < self.low {
     self.low = value
   }
@@ -187,20 +189,52 @@ fn limit(left : Double, delta : Double) -> Double {
 }
 
 ///|
-// Trim the outer 2.5% of sorted centroids (one to four per end).
-// A single remote observation must not set the scale for both modes.
+// v4 trims by observation mass, so splitting a remote tail into many
+// centroids cannot dominate the scale. Use the same rule on sorted input
+// and on the final centroids. Cache the latter for indexed queries.
 // Scale before subtracting so opposite finite endpoints cannot overflow.
 fn TDigest::gap_threshold(self : TDigest) -> Double {
   let n = self.points.length()
   if n < 4 {
     return 0.0
   }
-  let trim = (n / 40).clamp(min=1, max=4)
   if self.wire < 3 {
-    (self.high - self.low) * 0.05
-  } else {
-    self.points[n - 1 - trim].mean * 0.05 - self.points[trim].mean * 0.05
+    return (self.high - self.low) * 0.05
   }
+  let trim = (n / 40).clamp(min=1, max=4)
+  let span = self.points[n - 1 - trim].mean * 0.05 -
+    self.points[trim].mean * 0.05
+  if self.wire >= 4 {
+    let tail = self.total * 0.025
+    let mut left = 0
+    let mut right = n - 1
+    let mut mass = 0.0
+    while left < right && mass + self.points[left].weight <= tail {
+      mass += self.points[left].weight
+      left += 1
+    }
+    mass = 0.0
+    while right > left && mass + self.points[right].weight <= tail {
+      mass += self.points[right].weight
+      right -= 1
+    }
+    // A continuous heavy tail can be much wider than the central range.
+    // Only discard it if one jump accounts for most of the trimmed range.
+    let central = self.points[right].mean * 0.05 - self.points[left].mean * 0.05
+    if central > 0.0 && span > central {
+      for i in (trim + 1)..<=left {
+        if self.points[i].mean - self.points[i - 1].mean > 10.0 * span {
+          return central
+        }
+      }
+      for i in (right + 1)..<(n - trim) {
+        if self.points[i].mean - self.points[i - 1].mean > 10.0 * span {
+          return central
+        }
+      }
+    }
+  }
+  span
 }
 
 ///|
@@ -288,6 +322,7 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
   }
   out.push(current)
   self.points = out
+  self.span = self.gap_threshold()
   self.pending = 0
 }
 
@@ -361,7 +396,7 @@ pub fn TDigest::quantile(
       i + 1 < self.points.length() &&
       c.weight >= 1.0 &&
       self.points[i + 1].weight >= 1.0 &&
-      self.gap_before(i + 1, self.gap_threshold()) {
+      self.gap_before(i + 1, self.span) {
       return interpolate(
         c.mean,
         self.points[i + 1].mean,
@@ -371,7 +406,7 @@ pub fn TDigest::quantile(
     let mid = mass + c.weight * 0.5
     let left = if c.atom { mass } else { mid }
     if position <= left {
-      if self.gap_before(i, self.gap_threshold()) {
+      if self.gap_before(i, self.span) {
         return if position < mass { value } else { c.mean }
       }
       return interpolate(value, c.mean, (position - rank) / (left - rank))
@@ -397,7 +432,7 @@ fn TDigest::normalized_quantile(self : TDigest, q : Double) -> Double {
     let mid = mass + w * 0.5
     let left = if c.atom { mass } else { mid }
     if q <= left {
-      if self.gap_before(i, self.gap_threshold()) {
+      if self.gap_before(i, self.span) {
         if self.total > 1.0 &&
           !c.atom &&
           !self.points[i - 1].atom &&
@@ -492,7 +527,7 @@ pub fn TDigest::cdf(self : TDigest, x : Double) -> Double raise TDigestError {
       return (mass + tied * 0.5).clamp(min=0.0, max=1.0)
     }
     if x < c.mean {
-      if self.gap_before(i, self.gap_threshold()) {
+      if self.gap_before(i, self.span) {
         return mass.clamp(min=0.0, max=1.0)
       }
       let left = if c.atom { mass } else { mid }
@@ -525,7 +560,7 @@ pub fn TDigest::merge(
   if self.reads != 0 {
     self.invalidate()
   }
-  self.wire = 3
+  self.wire = 4
   if self.total == 0.0 || other.low < self.low {
     self.low = other.low
   }

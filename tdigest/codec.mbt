@@ -3,11 +3,12 @@
 /// min, max), u32 count, then sorted (mean, weight) f64 pairs.
 /// v2 appends a histogram mode byte and one point-mass flag per pair.
 /// v3 uses the tagged layout with gap-aware compressed interpolation.
+/// v4 keeps that layout but trims by mass instead of centroid count.
 /// Unmodified legacy snapshots retain their original encoding.
 pub fn TDigest::to_bytes(self : TDigest) -> Bytes {
   self.compress()
   let buf = @buffer.Buffer()
-  let version = if self.wire == 3 && self.frequencies { 2 } else { self.wire }
+  let version = if self.wire >= 3 && self.frequencies { 2 } else { self.wire }
   let tagged = version >= 2
   @hash.write_header(buf, "MTDG", version)
   @hash.write_f64_le(buf, self.compression)
@@ -46,7 +47,7 @@ pub fn TDigest::from_bytes(
   data : Bytes,
   p221_gaps~ : Bool = false,
 ) -> TDigest raise TDigestError {
-  let wire = if data.length() >= 5 && (data[4] == 2 || data[4] == 3) {
+  let wire = if data.length() >= 5 && data[4] >= 2 && data[4] <= 4 {
     data[4].to_int()
   } else {
     1
@@ -75,7 +76,7 @@ pub fn TDigest::from_bytes(
     raise SerializationError("invalid histogram flag")
   }
   let frequencies = tagged && data[flags] == 1
-  if (wire == 3 && frequencies) ||
+  if (wire >= 3 && frequencies) ||
     compression < 10.0 ||
     low > high ||
     total < 0.0 ||
@@ -120,7 +121,8 @@ pub fn TDigest::from_bytes(
     ) {
     raise SerializationError("invalid frequency metadata")
   }
-  {
+  let digest : TDigest = {
+    span: 0.0,
     wire,
     p221_gaps,
     frequencies,
@@ -134,4 +136,6 @@ pub fn TDigest::from_bytes(
     reads: 0,
     pending: 0,
   }
+  digest.span = digest.gap_threshold()
+  digest
 }
