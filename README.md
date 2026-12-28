@@ -1,5 +1,7 @@
 # moon-sketch
 
+[English](./README.en.md) · [API 速查](#api-速查) · [精度与存储基准](#精度与存储基准) · [Apache-2.0](./LICENSE)
+
 [![CI](https://github.com/joker530-Y/moon-sketch/actions/workflows/ci.yml/badge.svg)](https://github.com/joker530-Y/moon-sketch/actions/workflows/ci.yml)
 
 **纯 MoonBit 概率数据结构与流式统计算法库**  
@@ -15,7 +17,7 @@
 
 - **零外部依赖**：纯 MoonBit 实现，不绑定特定平台或运行时，支持 Native / Wasm / JS 多后端。
 - **确定性哈希基础设施**：内置 `fnv1a64`、`splitmix64`、`hash_bytes` / `hash_string` / `hash_u64` 与 Kirsch-Mitzenmacher 双哈希（`hash_pair`），保证跨平台行为一致。
-- **统一分布式合并与序列化**：Bloom、HLL、CMS 和 t-digest 支持 `merge`。五种结构均支持带魔数与版本校验的紧凑小端二进制快照（`to_bytes` / `from_bytes`）。
+- **统一分布式合并与序列化**：Bloom、HLL、CMS 和 t-digest 支持 `merge`。五种结构均支持带魔数与版本校验的紧凑小端二进制快照（`to_bytes` / `from_bytes`）和 JSON 快照（`to_json` / `from_json`）。
 - **严谨的工程验证**：所有代码通过 `moon check --deny-warn`（0 警告），并配套数学不变量、误差界、分布式合并等价性与序列化往返测试。
 
 ---
@@ -35,13 +37,16 @@
 
 ## 快速开始
 
-确保已安装 MoonBit 工具链（测试环境：`moon 0.1.20261218`）：
+以下命令在 MoonBit `0.1.20261218` 上验证过。从源码运行不需要 Mooncakes 账号。
 
 ```bash
+git clone https://github.com/joker530-Y/moon-sketch.git
+cd moon-sketch
+
 # 静态检查（零警告）
 moon check --deny-warn
 
-# 运行全部单元测试（74 passed, 0 failed）
+# 运行全部单元测试（80 passed, 0 failed）
 moon test
 
 # 运行端到端流式分析 Demo
@@ -53,39 +58,115 @@ moon run cmd/bench --target wasm --release
 
 ---
 
-## 使用示例
+## 在自己的项目中使用
+
+### 从本地源码接入
+
+在空目录中并排放置仓库 `moon-sketch/` 和示例目录 `app/`。已克隆仓库时，直接在它的上一级目录创建 `app/`。下面三个文件组成一个可独立运行的消费方项目。
+
+**`app/moon.mod`**
 
 ```moonbit
-// BloomFilter：按预期元素数与目标误判率初始化
-let bf = @bloom.BloomFilter::new(10000, 0.01)
-bf.add_string("user:42")
-assert_true(bf.contains_string("user:42"))
-
-// CuckooFilter：支持删除的成员过滤器
-let cf = @cuckoo.CuckooFilter::new(1024)
-ignore(cf.insert_string("sess:abc"))
-ignore(cf.delete_string("sess:abc"))
-
-// HyperLogLog：固定 4 KB (p=12) 基数估计与分布式合并
-let a = @hll.HyperLogLog::new(12)
-let b = @hll.HyperLogLog::new(12)
-a.add_string("user:1")
-b.add_string("user:2")
-a.merge(b)
-let est_uv = a.count()
-
-// CountMinSketch + HeavyHitter：保守更新频次统计与 Top-K 热点追踪
-let hh = @cms.HeavyHitter::new(5, 256, 4)
-hh.observe("/api/v1/chat")
-let top5 = hh.top_k()
-
-// TDigest 以请求延迟为输入，查询分位点时自动压缩
-let latency = @tdigest.TDigest::new(compression=100.0)
-for ms in [12.0, 16.0, 35.0, 120.0] { latency.add(ms) }
-let p99 = latency.quantile(0.99)
+name = "example/analytics"
+import {
+  "joker530-y/moon-sketch@0.1.0",
+}
 ```
 
----
+**`app/moon.pkg`**
+
+```moonbit
+import {
+  "joker530-y/moon-sketch/bloom",
+  "joker530-y/moon-sketch/cms",
+  "joker530-y/moon-sketch/cuckoo",
+  "joker530-y/moon-sketch/hll",
+  "joker530-y/moon-sketch/tdigest",
+  "moonbitlang/core/json",
+}
+
+pkgtype(kind: "executable")
+```
+
+**`app/main.mbt`**
+
+```moonbit
+fn analyze() -> Unit raise {
+  let seen = @bloom.BloomFilter::new(10000, 0.01)
+  seen.add_string("user:42")
+  assert_true(seen.contains_string("user:42"))
+  let sessions = @cuckoo.CuckooFilter::new(1024)
+  assert_true(sessions.insert_string("session:7"))
+  assert_true(sessions.delete_string("session:7"))
+  let a = @hll.HyperLogLog::new(12)
+  let b = @hll.HyperLogLog::new(12)
+  a.add_string("user:1")
+  b.add_string("user:2")
+  a.merge(b)
+  println(a.count())
+  let hot = @cms.HeavyHitter::new(5, 256, 4)
+  hot.observe("/chat", count=3UL)
+  let (key, count) = hot.top_k()[0]
+  println("\{key} \{count}")
+  let latency = @tdigest.TDigest::new()
+  for ms in [12.0, 16.0, 35.0, 120.0] {
+    latency.add(ms)
+  }
+  let text = latency.to_json().stringify()
+  let restored = @tdigest.TDigest::from_json(@json.parse(text))
+  println(restored.quantile(0.99))
+}
+
+fn main {
+  analyze() catch { e => abort(e.to_string()) }
+}
+```
+
+从包含这两个目录的父目录执行以下命令。已有 `moon.work` 时，用 `moon work use app moon-sketch` 添加成员。
+
+```bash
+moon work init app moon-sketch
+cd app
+moon check --deny-warn
+moon run .
+```
+
+输出依次是去重人数估计、最热门路径及其访问量、JSON 往返后的 P99 延迟（毫秒）。
+
+```text
+2.0004884402538363
+/chat 3
+120
+```
+
+### 从 Mooncakes 安装
+
+当前按源码接入。待模块以 `joker530-y/moon-sketch` 在 [Mooncakes](https://mooncakes.io/) 发布后，可在消费方模块目录执行 `moon add joker530-y/moon-sketch`，再按需引用上面的子包。发布前请勿依赖该命令完成安装。
+
+## API 速查
+
+表中 `*` 代表 `bytes` 或 `string`，如 `add_bytes` 和 `add_string`。点击包名可查看生成的完整类型签名。根包提供 `version`。
+
+| 包 | 创建与写入 | 查询与管理 |
+| --- | --- | --- |
+| [bloom](./bloom/pkg.generated.mbti) | `BloomFilter::new(n, p)`、`with_params(m, k)`、`add_*` | `contains_*`、`estimated_count`、`estimated_fp_rate`、`set_bits`、`bit_count`、`hash_count`、`clear`、`merge` |
+| [cuckoo](./cuckoo/pkg.generated.mbti) | `CuckooFilter::new(capacity)`、`insert_*`、`delete_*` | `contains_*`、`len`、`capacity`、`load_factor` |
+| [hll](./hll/pkg.generated.mbti) | `HyperLogLog::new(p)`、`add_*`、`add_u64` | `count`、`relative_error`、`precision`、`register_count`、`clear`、`merge` |
+| [cms](./cms/pkg.generated.mbti) | `CountMinSketch::new(width, depth)`、`with_error_bounds(epsilon, delta)`、`add_*`、`add_conservative_*` | `estimate_*`、`total_count`、`width`、`depth`、`clear`、`merge` |
+| [cms](./cms/pkg.generated.mbti) | `HeavyHitter::new(k, width, depth)`、`observe(key, count=1UL)` | `top_k` 返回按估计频次降序排列的候选项，`sketch` 返回底层 CMS |
+| [tdigest](./tdigest/pkg.generated.mbti) | `TDigest::new(compression=100.0)`、`add(value, weight=1.0)`、`compress` | `quantile`、`cdf`、`min`、`max`、`total_weight`、`centroid_count`、`clear`、`merge` |
+| [hash](./hash/pkg.generated.mbti) | `encode_string`、`fnv1a64`、`splitmix64`、`hash_*`、`hash_u64`、`hash_pair`、`hash_pair_string` | 小端 u32/u64/f64 读写、`write_header`、`check_header`、`snapshot_json`、`snapshot_bytes` |
+
+Bloom 的 `optimal_bit_count(n, p)` 和 `optimal_hash_count(m, n)` 可用于预估参数。五种结构均有 `memory_bytes()`、`to_bytes()`、`Type::from_bytes(data)`、`to_json()` 和 `Type::from_json(value)`。HeavyHitter 仅能通过 `sketch()` 保存底层计数表，候选项不在快照中。
+
+### 参数、合并与错误处理
+
+- Bloom 的 n 为正数，目标误判率 p 在 (0, 1) 内。超过设计容量时误判率可能升高。Cuckoo 的插入失败返回 `false`，原有记录会保留。仅删除确认插入且尚未删除的键，避免指纹碰撞误删其他记录。
+- HLL 的精度 p 取 4 到 16，寄存器占 2^p 字节。Bloom 合并要求位数和哈希次数相同，HLL 要求精度相同。两者重复合并同一快照不改变结果。
+- CMS 的 ε 和 δ 均在 (0, 1) 内。合并要求宽度和深度相同。CMS 与 t-digest 重复合并会重复计入权重。保守更新后的 CMS 合并结果可能与单流有差异。
+- t-digest 的 compression 至少为 10，样本必须有限且权重为正。分位点 q 在 [0, 1] 内。空摘要查询抛出 `EmptyDigest`。合并采用接收方压缩参数，合并顺序可能影响结果。
+- `merge` 原地更新接收方。参数和维度错误通过 `raise` 报告。示例为便于运行使用 `abort`，服务端可按包的错误类型分别处理。
+- JSON 对象的 `base64` 字段保存完整的二进制快照，包含四字节魔数和版本号。格式保留 UInt64 精度，体积大于原始字节。先用 `@json.parse` 解析文本，再调用目标类型的 `from_json`。非法快照抛出 `SerializationError`。格式检查不能检测所有内容损坏。
 
 ## 实测 Demo 输出（20,000 事件 / 2 分片）
 
@@ -171,7 +252,8 @@ Events processed: 20000 (2 shards)
 - [x] **阶段 2**：完成 `HyperLogLog` 与 `CountMinSketch`（含保守更新、`HeavyHitter` 与 `merge`）及数学误差界测试
 - [x] **阶段 3**：完成 `TDigest` 流式分位数模块及序列化 / 合并联调
 - [x] **阶段 4**：补充精度与载荷基准、四后端 CI 和双分片延迟演示
-- [ ] **阶段 5**：完善 API 和安装文档，准备 Mooncakes 发布
+- [x] **阶段 5**：补齐五种 JSON 快照、中英文使用说明与 API 速查
+- [ ] **阶段 6**：核对发布账号、发布至 Mooncakes 并验证消费方安装
 
 ---
 
