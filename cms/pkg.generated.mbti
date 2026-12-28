@@ -40,6 +40,7 @@ pub fn CountMinSketch::width(Self) -> Int32
 pub fn CountMinSketch::with_error_bounds(Double, Double) -> Self raise CmsError
 
 type HeavyHitter
+pub fn HeavyHitter::clear(Self) -> Unit
 pub fn HeavyHitter::new(Int32, Int32, Int32) -> Self raise CmsError
 pub fn HeavyHitter::observe(Self, String, count? : UInt64) -> Unit
 pub fn HeavyHitter::sketch(Self) -> CountMinSketch

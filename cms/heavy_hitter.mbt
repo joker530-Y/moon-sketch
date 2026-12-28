@@ -27,6 +27,9 @@ pub fn HeavyHitter::observe(
   key : String,
   count~ : UInt64 = 1UL,
 ) -> Unit {
+  if count == 0UL {
+    return
+  }
   self.sketch.add_conservative_string(key, count~)
   let est = self.sketch.estimate_string(key)
   let n = self.candidates.length()
@@ -41,19 +44,23 @@ pub fn HeavyHitter::observe(
     self.candidates.push((key, est))
     return
   }
-  // Find the smallest candidate and replace it if `est` is strictly larger.
-  let mut min_idx = 0
-  let (_, init_min) = self.candidates[0]
-  let mut min_val = init_min
-  for i = 1; i < n; i = i + 1 {
-    let (_, v) = self.candidates[i]
-    if v < min_val {
-      min_val = v
-      min_idx = i
+  // Estimates only grow. Cached counts are lower bounds, so refresh
+  // candidates only if they could lose to the current best replacement.
+  let mut victim = -1
+  let mut smallest = est
+  for i in 0..<n {
+    let (name, cached) = self.candidates[i]
+    if cached < smallest {
+      let actual = self.sketch.estimate_string(name)
+      self.candidates[i] = (name, actual)
+      if actual < smallest {
+        smallest = actual
+        victim = i
+      }
     }
   }
-  if est > min_val {
-    self.candidates[min_idx] = (key, est)
+  if victim >= 0 {
+    self.candidates[victim] = (key, est)
   }
 }
 
@@ -85,7 +92,15 @@ pub fn HeavyHitter::top_k(self : HeavyHitter) -> Array[(String, UInt64)] {
 }
 
 ///|
-/// Returns the underlying `CountMinSketch` used for frequency estimation.
+/// Reset both the counters and the candidate set.
+pub fn HeavyHitter::clear(self : HeavyHitter) -> Unit {
+  self.sketch.clear()
+  self.candidates.clear()
+}
+
+///|
+/// Returns an independent copy. Use clear() on the tracker to reset it.
 pub fn HeavyHitter::sketch(self : HeavyHitter) -> CountMinSketch {
-  self.sketch
+  let s = self.sketch
+  { ..s, table: s.table.copy(), }
 }
