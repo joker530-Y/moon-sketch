@@ -109,7 +109,7 @@ def check_frequency(n, seed, dist, rows, positions):
             })
 
 
-def verify(path, legacy=False):
+def verify(path, legacy=False, digest_only=False):
     freq = defaultdict(list)
     groups = defaultdict(list)
     with open(path, encoding="utf-8") as csv_file:
@@ -153,7 +153,11 @@ def verify(path, legacy=False):
                 metrics["cdfError"] = abs(cdf - mid)
             check_metrics(row, metrics)
             checked += 1
-    if not legacy:
+    if digest_only:
+        if freq or checked != 675 or len(groups) != 45:
+            raise ValueError("expected 675 digest-only results")
+        print(f"Verified {checked} CDF errors")
+    elif not legacy:
         cases = {(n, seed) for n, seed, _ in groups}
         expected = {(n, seed, dist) for n, seed in cases for dist in ("uniform", "zipf")}
         if set(freq) != expected or checked != 75 * len(cases):

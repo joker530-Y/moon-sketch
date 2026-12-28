@@ -174,9 +174,11 @@ latency('lognormal', (u, next) =>
 );
 latency('bimodal', (u) => (u < 0.9 ? 10 + u : 1000 + u));
 latency('ties', (u) => (u < 0.99 ? 10 : 1000));
-membership();
-for (const variant of Object.keys(tables)) {
-  frequencies(false, variant);
-  frequencies(true, variant);
+if (!process.argv.includes('--digest-only')) {
+  membership();
+  for (const variant of Object.keys(tables)) {
+    frequencies(false, variant);
+    frequencies(true, variant);
+  }
 }
 console.log(JSON.stringify(rows));

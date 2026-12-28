@@ -61,12 +61,30 @@ function memory() {
   const { rss, heapUsed, external } = process.memoryUsage();
   return { rss, heapUsed, external, peak: process.resourceUsage().maxRSS * 1024 };
 }
+const queryStudy = process.argv.includes('--query-study');
+function cdfBatch(s, length) {
+  let sum = 0;
+  for (let i = 0; i < length; i++) sum += m.digest_cdf(s, sample(i % n));
+  return sum;
+}
+function interleave(s, length) {
+  let sum = 0;
+  for (let i = 0; i < length; i++) {
+    m.digest_add(s, sample(i % n));
+    sum += m.digest_query(s, 0.99);
+  }
+  return sum;
+}
 const queries = name === 'hll' ? 512 : latency ? 100000 : n;
 function warmup() {
   const length = Math.min(20000, n);
   const s = make(length);
   fill(s, 0, length);
   read(s, Math.min(queries, 10000), length);
+  if (queryStudy) {
+    cdfBatch(s, 10000);
+    interleave(s, 500);
+  }
 }
 warmup();
 const before = memory();
@@ -85,38 +103,70 @@ if (['set', 'bloom', 'cuckoo'].includes(name)) assert.equal(checksum, n);
 if (counts) assert.ok(checksum >= n);
 const payload = m[name + '_payload']?.(state) ?? state.byteLength ?? null;
 const snapshot = m[name + '_snapshot']?.(state) ?? null;
-// Merge stage comes last so its inputs do not inflate build memory.
-let mergeMs = null;
-const merge = m[name + '_merge'];
-if (merge) {
-  const parts = Array.from({ length: 4 }, (_, i) => {
-    const s = make(n);
-    fill(s, (i * n) / 4, n / 4);
-    return s;
-  });
-  const merged = make(n);
+if (queryStudy) {
+  const indexBytes = () => m.digest_index_bytes?.(state) ?? 0;
+  const quantileBytes = indexBytes();
   const begin = performance.now();
-  for (const part of parts) merge(merged, part);
-  mergeMs = performance.now() - begin;
-  assert.ok(read(merged, 10, n) > 0);
+  const cdfSum = cdfBatch(state, queries);
+  const cdfMs = performance.now() - begin;
+  const bothBytes = indexBytes();
+  const hot = memory();
+  const mixedStart = performance.now();
+  const mixedSum = interleave(state, 5000);
+  const mixedMs = performance.now() - mixedStart;
+  assert.equal(indexBytes(), 0);
+  console.log(
+    JSON.stringify({
+      n,
+      queries,
+      write: (n * 1000) / writeMs,
+      read: (queries * 1000) / readMs,
+      cdf: (queries * 1000) / cdfMs,
+      mixed: 5000000 / mixedMs,
+      quantileBytes,
+      bothBytes,
+      payload,
+      snapshot,
+      peakBytes: hot.peak,
+      checksum,
+      cdfSum,
+      mixedSum,
+    }),
+  );
+} else {
+  // Merge stage comes last so its inputs do not inflate build memory.
+  let mergeMs = null;
+  const merge = m[name + '_merge'];
+  if (merge) {
+    const parts = Array.from({ length: 4 }, (_, i) => {
+      const s = make(n);
+      fill(s, (i * n) / 4, n / 4);
+      return s;
+    });
+    const merged = make(n);
+    const begin = performance.now();
+    for (const part of parts) merge(merged, part);
+    mergeMs = performance.now() - begin;
+    assert.ok(read(merged, 10, n) > 0);
+  }
+  console.log(
+    JSON.stringify({
+      name: variant,
+      n,
+      repetition: Number(repetition),
+      writeMs,
+      queries,
+      readMs,
+      checksum,
+      mergeMs,
+      allocatedBytes: Number.isFinite(allocatedBytes) ? allocatedBytes : null,
+      before,
+      after,
+      payload,
+      snapshot,
+      retained: after.heapUsed + after.external - before.heapUsed - before.external,
+      writesPerSecond: (n * 1000) / writeMs,
+      readsPerSecond: (queries * 1000) / readMs,
+    }),
+  );
 }
-console.log(
-  JSON.stringify({
-    name: variant,
-    n,
-    repetition: Number(repetition),
-    writeMs,
-    queries,
-    readMs,
-    checksum,
-    mergeMs,
-    allocatedBytes: Number.isFinite(allocatedBytes) ? allocatedBytes : null,
-    before,
-    after,
-    payload,
-    snapshot,
-    retained: after.heapUsed + after.external - before.heapUsed - before.external,
-    writesPerSecond: (n * 1000) / writeMs,
-    readsPerSecond: (queries * 1000) / readMs,
-  }),
-);

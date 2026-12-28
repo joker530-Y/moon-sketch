@@ -183,6 +183,12 @@ pub fn digest_payload(s : @tdigest.TDigest) -> Int32 {
 }
 
 ///|
+#export_name("digest_index_bytes")
+pub fn digest_index_bytes(s : @tdigest.TDigest) -> Int32 {
+  s.query_index_bytes()
+}
+
+///|
 #export_name("digest_snapshot")
 pub fn digest_snapshot(s : @tdigest.TDigest) -> Int32 {
   s.to_bytes().length()

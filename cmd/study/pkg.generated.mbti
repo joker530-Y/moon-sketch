@@ -50,6 +50,8 @@ pub fn digest_cdf(@tdigest.TDigest, Double) -> Double
 
 pub fn digest_flush(@tdigest.TDigest) -> Unit
 
+pub fn digest_index_bytes(@tdigest.TDigest) -> Int32
+
 pub fn digest_merge(@tdigest.TDigest, @tdigest.TDigest) -> Unit
 
 pub fn digest_new() -> @tdigest.TDigest
