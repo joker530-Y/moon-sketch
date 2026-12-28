@@ -69,9 +69,23 @@ fn Counters::clear(self : Counters) -> Unit {
 }
 
 ///|
-fn Counters::payload(self : Counters) -> Int32 {
+fn packed_payload(bytes : Int32, spills : Int32) -> Int64 {
+  bytes.to_int64() + spills.to_int64() * 12L
+}
+
+///|
+fn payload_int32(n : Int64) -> Int32 {
+  if n > 2147483647L {
+    2147483647
+  } else {
+    n.to_int()
+  }
+}
+
+///|
+fn Counters::payload(self : Counters) -> Int64 {
   match self {
-    Full(a) => a.length() * 8
-    Packed(a, large) => a.length() + large.length() * 12
+    Full(a) => a.length().to_int64() * 8L
+    Packed(a, large) => packed_payload(a.length(), large.length())
   }
 }

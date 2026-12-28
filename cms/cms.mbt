@@ -273,8 +273,14 @@ pub fn CountMinSketch::clear(self : CountMinSketch) -> Unit {
 }
 
 ///|
-/// Counter payload including packed overflow indices and counts, excluding allocator overhead.
+/// Counter payload capped at Int32 max for compatibility. Use memory_bytes64 for large tables.
 pub fn CountMinSketch::memory_bytes(self : CountMinSketch) -> Int32 {
+  payload_int32(self.memory_bytes64())
+}
+
+///|
+/// Exact logical counter bytes, including spill indices and counts, excluding allocator overhead.
+pub fn CountMinSketch::memory_bytes64(self : CountMinSketch) -> Int64 {
   self.table.payload()
 }
 

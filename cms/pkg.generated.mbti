@@ -31,6 +31,7 @@ pub fn CountMinSketch::estimate_string(Self, String) -> UInt64
 pub fn CountMinSketch::from_bytes(Bytes, compact? : Bool) -> Self raise CmsError
 pub fn CountMinSketch::from_json(@json.Json, compact? : Bool) -> Self raise CmsError
 pub fn CountMinSketch::memory_bytes(Self) -> Int32
+pub fn CountMinSketch::memory_bytes64(Self) -> Int64
 pub fn CountMinSketch::merge(Self, Self) -> Unit raise CmsError
 pub fn CountMinSketch::new(Int32, Int32, compact? : Bool) -> Self raise CmsError
 pub fn CountMinSketch::to_bytes(Self) -> Bytes
