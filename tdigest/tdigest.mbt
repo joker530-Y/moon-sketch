@@ -83,12 +83,8 @@ pub fn TDigest::max(self : TDigest) -> Double raise TDigestError {
 ///|
 // A rounded-away operand would still enter the centroid array. Its sum
 // could then overflow on restore when sorted in a different order.
-fn checked_weight(a : Double, b : Double) -> Double raise TDigestError {
-  let total = a + b
-  if !total.is_finite() || total <= a || (a > 0.0 && total <= b) {
-    raise InvalidParameter("weight overflow or lost increment")
-  }
-  total
+fn valid_sum(a : Double, b : Double, total : Double) -> Bool {
+  total.is_finite() && total > a && (a == 0.0 || total > b)
 }
 
 ///|
@@ -97,10 +93,10 @@ pub fn TDigest::add(
   value : Double,
   weight~ : Double = 1.0,
 ) -> Unit raise TDigestError {
-  let total = checked_weight(self.total, weight)
-  if !value.is_finite() {
+  let total = self.total + weight
+  if !value.is_finite() || !valid_sum(self.total, weight, total) {
     raise InvalidParameter(
-      "expected finite value, positive weight and finite total",
+      "expected a finite value and a representable positive weight increment",
     )
   }
   self.wire = 3
@@ -182,7 +178,21 @@ fn limit(left : Double, delta : Double) -> Double {
 // Trim the outer 2.5% of sorted centroids (one to four per end).
 // A single remote observation must not set the scale for both modes.
 // Scale before subtracting so opposite finite endpoints cannot overflow.
-fn TDigest::gap_before(self : TDigest, i : Int32) -> Bool {
+fn TDigest::gap_threshold(self : TDigest) -> Double {
+  let n = self.points.length()
+  if n < 4 {
+    return 0.0
+  }
+  let trim = (n / 40).clamp(min=1, max=4)
+  if self.wire < 3 {
+    (self.high - self.low) * 0.05
+  } else {
+    self.points[n - 1 - trim].mean * 0.05 - self.points[trim].mean * 0.05
+  }
+}
+
+///|
+fn TDigest::gap_before(self : TDigest, i : Int32, span : Double) -> Bool {
   let n = self.points.length()
   if i == 0 || n < 4 || (self.wire < 3 && !self.p221_gaps) {
     return false
@@ -190,12 +200,6 @@ fn TDigest::gap_before(self : TDigest, i : Int32) -> Bool {
   let a = self.points[i - 1].mean
   let b = self.points[i].mean
   let gap = b - a
-  let trim = (n / 40).clamp(min=1, max=4)
-  let span = if self.wire < 3 {
-    (self.high - self.low) * 0.05
-  } else {
-    self.points[n - 1 - trim].mean * 0.05 - self.points[trim].mean * 0.05
-  }
   if gap <= span {
     return false
   }
@@ -244,10 +248,12 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
   let mut end = limit(0.0, self.compression)
   // Retain the observations immediately on either side as anchors.
   // Sliding the window evaluates each candidate gap just once.
+  let threshold = self.gap_threshold()
   let mut previous_gap = false
-  let mut gap = self.points.length() > 1 && self.gap_before(1)
+  let mut gap = self.points.length() > 1 && self.gap_before(1, threshold)
   for i in 1..<self.points.length() {
-    let next_gap = i + 1 < self.points.length() && self.gap_before(i + 1)
+    let next_gap = i + 1 < self.points.length() &&
+      self.gap_before(i + 1, threshold)
     let protected_edge = previous_gap || gap || next_gap
     previous_gap = gap
     gap = next_gap
@@ -309,38 +315,63 @@ pub fn TDigest::quantile(
       before += c.weight
     }
   }
+  if self.wire < 3 {
+    return self.legacy_quantile(q)
+  }
+  let position = q * self.total
   let mut rank = 0.0
   let mut value = self.low
   // Keep sample counts unnormalized until the comparison. Summing w/total
   // can move an exact boundary to the other side of a point mass.
   let target = q * (self.total - 1.0)
-  let mut legacy_mass = 0.0
   let mut count = 0.0
   for i, c in self.points {
-    let mass = if self.wire < 3 { legacy_mass } else { count / self.total }
+    let mass = count
     count += c.weight
-    // At an empty interval the last left sample and first right sample
-    // define one type-7 step, even when an anchor represents repetitions.
-    if self.wire == 3 &&
-      target >= count - 1.0 &&
+    // The two nearest samples straddle a gap even when one is an atom.
+    if target >= count - 1.0 &&
       target <= count &&
       i + 1 < self.points.length() &&
       c.weight >= 1.0 &&
       self.points[i + 1].weight >= 1.0 &&
-      self.gap_before(i + 1) {
+      self.gap_before(i + 1, self.gap_threshold()) {
       return interpolate(
         c.mean,
         self.points[i + 1].mean,
         target - (count - 1.0),
       )
     }
+    let mid = mass + c.weight * 0.5
+    let left = if c.atom { mass } else { mid }
+    if position <= left {
+      if self.gap_before(i, self.gap_threshold()) {
+        return if position < mass { value } else { c.mean }
+      }
+      return interpolate(value, c.mean, (position - rank) / (left - rank))
+    }
+    rank = if c.atom { count } else { mid }
+    if position <= rank {
+      return c.mean
+    }
+    value = c.mean
+  }
+  interpolate(value, self.high, (position - rank) / (self.total - rank))
+}
+
+///|
+// Preserve the normalized accumulation order of the original reader.
+fn TDigest::legacy_quantile(self : TDigest, q : Double) -> Double {
+  let mut rank = 0.0
+  let mut value = self.low
+  let target = q * (self.total - 1.0)
+  let mut mass = 0.0
+  for i, c in self.points {
     let w = c.weight / self.total
     let mid = mass + w * 0.5
     let left = if c.atom { mass } else { mid }
     if q <= left {
-      if self.gap_before(i) {
-        if self.wire < 3 &&
-          self.total > 1.0 &&
+      if self.gap_before(i, self.gap_threshold()) {
+        if self.total > 1.0 &&
           !c.atom &&
           !self.points[i - 1].atom &&
           self.points[i - 1].weight >= 1.0 &&
@@ -356,7 +387,7 @@ pub fn TDigest::quantile(
       return c.mean
     }
     value = c.mean
-    legacy_mass += w
+    mass += w
   }
   interpolate(value, self.high, (q - rank) / (1.0 - rank))
 }
@@ -419,7 +450,7 @@ pub fn TDigest::cdf(self : TDigest, x : Double) -> Double raise TDigestError {
       return (mass + tied * 0.5).clamp(min=0.0, max=1.0)
     }
     if x < c.mean {
-      if self.gap_before(i) {
+      if self.gap_before(i, self.gap_threshold()) {
         return mass.clamp(min=0.0, max=1.0)
       }
       let left = if c.atom { mass } else { mid }
@@ -445,7 +476,10 @@ pub fn TDigest::merge(
   if other.total == 0.0 {
     return
   }
-  let total = checked_weight(self.total, other.total)
+  let total = self.total + other.total
+  if !valid_sum(self.total, other.total, total) {
+    raise InvalidParameter("weight overflow or lost increment")
+  }
   self.wire = 3
   if self.total == 0.0 || other.low < self.low {
     self.low = other.low
