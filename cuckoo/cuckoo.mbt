@@ -55,7 +55,8 @@ pub fn CuckooFilter::new(capacity : Int32) -> CuckooFilter raise CuckooError {
   if capacity <= 0 {
     raise InvalidParameter("capacity must be > 0")
   }
-  let needed_buckets = (capacity + BUCKET_SIZE - 1) / BUCKET_SIZE
+  // Check the rounded slot count against the 13-byte header and u16 payload.
+  let needed_buckets = 1 + (capacity - 1) / BUCKET_SIZE
   let num_buckets = next_pow2(
     if needed_buckets < 2 {
       2
@@ -63,6 +64,9 @@ pub fn CuckooFilter::new(capacity : Int32) -> CuckooFilter raise CuckooError {
       needed_buckets
     },
   )
+  if num_buckets > (2147483647 - 13) / 2 / BUCKET_SIZE {
+    raise InvalidParameter("rounded capacity exceeds snapshot size")
+  }
   {
     num_buckets,
     buckets: FixedArray::make(num_buckets * BUCKET_SIZE, (0 : UInt16)),

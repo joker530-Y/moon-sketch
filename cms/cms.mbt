@@ -32,8 +32,9 @@ pub fn CountMinSketch::new(
   width : Int32,
   depth : Int32,
 ) -> CountMinSketch raise CmsError {
-  if width <= 0 || depth <= 0 {
-    raise InvalidParameter("width and depth must be > 0")
+  // The v1/v2 header is 21 bytes and each counter takes 8 bytes.
+  if width <= 0 || depth <= 0 || width > (2147483647 - 21) / 8 / depth {
+    raise InvalidParameter("dimensions must be positive and fit in a snapshot")
   }
   {
     version: CMS_VERSION,
@@ -52,14 +53,18 @@ pub fn CountMinSketch::with_error_bounds(
   epsilon : Double,
   delta : Double,
 ) -> CountMinSketch raise CmsError {
-  if epsilon <= 0.0 || epsilon >= 1.0 {
+  if !epsilon.is_finite() || epsilon <= 0.0 || epsilon >= 1.0 {
     raise InvalidParameter("epsilon must be strictly between 0 and 1")
   }
-  if delta <= 0.0 || delta >= 1.0 {
+  if !delta.is_finite() || delta <= 0.0 || delta >= 1.0 {
     raise InvalidParameter("delta must be strictly between 0 and 1")
   }
-  let w = @double.ceil(euler_e / epsilon).to_int()
-  let d = @double.ceil(@math.ln(1.0 / delta)).to_int()
+  let columns = @double.ceil(euler_e / epsilon)
+  if columns > 2147483647.0 {
+    raise InvalidParameter("epsilon requires too many columns")
+  }
+  let w = columns.to_int()
+  let d = @double.ceil(-@math.ln(delta)).to_int()
   CountMinSketch::new(if w < 1 { 1 } else { w }, if d < 1 { 1 } else { d })
 }
 

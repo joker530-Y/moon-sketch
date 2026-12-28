@@ -28,10 +28,15 @@ let ln2 : Double = 0.6931471805599453
 let ln2_sq : Double = 0.4804530139182014
 
 ///|
+/// Returns zero if the size cannot be represented.
 /// Computes optimal bit count `m = ceil(-n * ln(p) / (ln 2)^2)`.
 pub fn optimal_bit_count(expected_items : Int32, fp_rate : Double) -> Int32 {
   let n = expected_items.to_double()
-  let m = @double.ceil(-(n * @math.ln(fp_rate)) / ln2_sq).to_int()
+  let bits = @double.ceil(-(n * @math.ln(fp_rate)) / ln2_sq)
+  if !bits.is_finite() || bits > 2147483647.0 {
+    return 0
+  }
+  let m = bits.to_int()
   if m < 64 {
     64
   } else {
@@ -61,10 +66,13 @@ pub fn BloomFilter::new(
   if expected_items <= 0 {
     raise InvalidParameter("expected_items must be > 0")
   }
-  if fp_rate <= 0.0 || fp_rate >= 1.0 {
+  if !fp_rate.is_finite() || fp_rate <= 0.0 || fp_rate >= 1.0 {
     raise InvalidParameter("fp_rate must be strictly between 0 and 1")
   }
   let m = optimal_bit_count(expected_items, fp_rate)
+  if m == 0 {
+    raise InvalidParameter("requested bit count exceeds Int32")
+  }
   let k = optimal_hash_count(m, expected_items)
   BloomFilter::with_params(m, k)
 }
@@ -81,7 +89,7 @@ pub fn BloomFilter::with_params(
   if hash_count <= 0 {
     raise InvalidParameter("hash_count must be > 0")
   }
-  let word_count = (bit_count + 63) / 64
+  let word_count = 1 + (bit_count - 1) / 64
   { bit_count, hash_count, words: FixedArray::make(word_count, 0UL), }
 }
 
