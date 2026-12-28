@@ -251,6 +251,14 @@ Events processed: 20000 (2 shards)
 - **延迟**。将 100,000 个 Pareto（α=2）样本按轮询分到四个节点。每个节点以 compression=100 压缩并序列化，接收端恢复后合并。精确基线对所有 Double 排序，在 (n−1)q 处线性插值。这里报告的相对误差只适用于这组输入和合并顺序。
 - **统计口径**。载荷仅计键、数组元素、位图、指纹、寄存器、计数器或合并后的质心，不含容器开销、空闲容量和排序工作区。快照大小取 `to_bytes().length()`，含格式头。表中未测量进程峰值内存或吞吐量。
 
+## 百万级独立实验
+
+[实验方法与复现命令](experiments/README.md) · [三档结果](experiments/results/results.md) · [性能 CSV](experiments/results/performance.csv) · [精度 CSV](experiments/results/accuracy.csv)
+
+在 Windows x64、i7-14650HX、Node.js 26.13.1 上运行 MoonBit JS Release。每个规模和实现用 5 个独立进程测量。百万条事件下，t-digest 写入中位数为 848 万条/秒，GC 后留存增量约 25 KiB，进程峰值 RSS 52.7 MiB。精确数组写入并排序为 967 万条/秒，留存约 7.63 MiB，峰值 RSS 53.1 MiB。
+
+多分布测试显示了适用边界。百万条 Pareto 数据的 P99.9 最大相对误差为 1.68%。连续双峰分布中，一次 P90 估计为 520.73，精确值仅 10.90，秩误差却只有 0.0102 个百分点。评估延迟告警时应同时检查分位值和秩。以上数据仅代表本次 JS 实验。
+
 ## 跨后端验证
 
 [CI](./.github/workflows/ci.yml) 在 Ubuntu 上分别对 Wasm、Wasm-GC、JS、Native 执行零警告检查、构建、测试、Demo 和基准。Wasm 任务还检查格式和生成的接口文件。Native 需要兼容的系统 C 编译器。本地 Windows MinGW 环境若在 MoonBit 运行时编译阶段失败，可先用 Wasm 运行示例。
@@ -262,7 +270,8 @@ Events processed: 20000 (2 shards)
 - [x] **阶段 3**：完成 `TDigest` 流式分位数模块及序列化 / 合并联调
 - [x] **阶段 4**：补充精度与载荷基准、四后端 CI 和双分片延迟演示
 - [x] **阶段 5**：补齐五种 JSON 快照、中英文使用说明与 API 速查
-- [ ] **阶段 6**：核对发布账号、发布至 Mooncakes 并验证消费方安装
+- [x] **阶段 6**：百万级多分布实验、独立分位数复核、吞吐量与进程内存测量
+- [ ] **阶段 7**：核对发布账号、发布至 Mooncakes 并验证消费方安装
 
 ---
 

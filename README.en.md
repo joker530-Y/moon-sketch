@@ -130,6 +130,21 @@ The [benchmark](./cmd/bench/main.mbt) compares filters and HLL with a set of 10,
 
 On the reference workload, the merged digest used 1,887 bytes of centroid data versus 800,000 bytes of sorted values. P99 relative error was 0.085%. The CMS sum over all keys overestimated the total by 112.83% at width 1,024 and 8.29% at width 4,096. Both widths recovered the hottest key count exactly. These results depend on the workload. See the [full measurements](./README.md#精度与存储基准).
 
+## Million-event study
+
+The [results](experiments/results/results.md) cover 10k, 100k and 1M events. See the [method](experiments/README.md), [timing and memory data](experiments/results/performance.csv) and [accuracy data](experiments/results/accuracy.csv). Run from the repository root with Node.js 22.7+ and Python 3.10+.
+
+```bash
+moon build cmd/study --target js --release
+node experiments/run.mjs _build/study
+node experiments/report.mjs _build/study _build/study/report
+python3 experiments/verify.py _build/study/report/accuracy.csv
+```
+
+On Windows x64 with Node.js 26.13.1, the median over five isolated JS Release runs was 8.48 million inserts/s for t-digest. Retained heap plus external memory grew by 25 KiB versus 7.63 MiB for a sorted Float64Array. Process peak RSS through ingestion was similar at 52.7 and 53.1 MiB. These numbers include runtime effects and do not describe Native or Wasm performance.
+
+The independent Python check reconstructs 45 datasets and verifies 675 quantile rows. At one million events, the largest observed Pareto P99.9 relative error was 1.68%. On a continuous bimodal sample, a P90 estimate of 520.73 had only 0.0102 percentage points of rank error despite the exact value being 10.90. Check both metrics near gaps in the distribution.
+
 ## License
 
 [Apache License 2.0](./LICENSE)
