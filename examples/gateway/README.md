@@ -37,4 +37,17 @@ Get-Content examples/gateway/sample.jsonl | python tools/check_consumer.py --std
 - estimatedVisitors 使用 HLL，topRoutes 使用紧凑 CMS 和三个热点候选，p95Ms、p99Ms 使用 t-digest。估计值存在误差，接近阈值时优先用直接统计的超时数进行告警。
 - [样例数据](sample.jsonl)包含 4 个请求，1 个 5xx，1 个超过 250 ms。标准输出只写汇总，构建信息写入标准错误。
 
-发布后可在上述命令中加 `--registry` 验证公共源安装。此模式运行 moon add，不创建本地工作区。
+## 使用已发布的 0.1.0
+
+以下命令在独立临时项目里运行 `moon add joker530-Y/moon-sketch@0.1.0`，不创建本地工作区。首次安装需要访问 Mooncakes。
+
+```bash
+python3 tools/check_consumer.py --registry
+python3 tools/check_consumer.py --registry --stdin < examples/gateway/sample.jsonl
+```
+
+```powershell
+Get-Content examples/gateway/sample.jsonl | python tools/check_consumer.py --registry --stdin
+```
+
+实测样例回放得到 4 个有效请求、1 个 5xx、1 个超过 250 ms、0 个拒绝，P95 为 301 ms，P99 为 308.2 ms。本地 HTTP 测试的响应时间随环境变化。

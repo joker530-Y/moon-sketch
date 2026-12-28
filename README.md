@@ -1,6 +1,6 @@
 # moon-sketch
 
-[English](./README.en.md) · [API 速查](#api-速查) · [精度与存储基准](#精度与存储基准) · [Apache-2.0](./LICENSE)
+[Mooncakes 0.1.0](https://mooncakes.io/docs/joker530-Y/moon-sketch) · [English](./README.en.md) · [API 速查](#api-速查) · [精度与存储基准](#精度与存储基准) · [Apache-2.0](./LICENSE)
 
 [![CI](https://github.com/joker530-Y/moon-sketch/actions/workflows/ci.yml/badge.svg)](https://github.com/joker530-Y/moon-sketch/actions/workflows/ci.yml)
 
@@ -10,6 +10,16 @@
 `moon-sketch` 是一个零外部依赖、四后端（Native / Wasm / Wasm-GC / JS）通用的纯 MoonBit 概率数据结构库，旨在补齐 MoonBit 生态在大规模数据去重、频次统计、成员判定与尾部延迟分位数估算领域的空白。
 
 ---
+
+## 安装
+
+在已有 MoonBit 模块中执行以下命令，保留用户名末尾的大写 `Y`。
+
+```bash
+moon add joker530-Y/moon-sketch@0.1.0
+```
+
+在使用方的 `moon.pkg` 中按需导入子包，例如 `"joker530-Y/moon-sketch/tdigest"`。安装命令在 `moon.mod` 中登记依赖，子包路径不带版本号。见[完整消费示例](#在自己的项目中使用)。
 
 ## 设计目标与生态价值
 
@@ -141,7 +151,7 @@ moon run .
 
 ### 从 Mooncakes 安装
 
-候选版本为 `joker530-Y/moon-sketch@0.1.0`。在 [Mooncakes](https://mooncakes.io/) 可查到该版本后，从已有消费方模块目录执行以下命令，再按需导入上面的子包。公开版本尚不可用时，请使用本地源码或下方 ZIP 验证方式。
+`joker530-Y/moon-sketch@0.1.0` 已公开发布。新建项目从模块目录执行以下命令，按上例配置 `moon.pkg` 和 `main.mbt` 即可使用，无需克隆库或创建 `moon.work`。已按文首命令安装时可跳过 `moon add`。
 
 ```bash
 moon view joker530-Y/moon-sketch@0.1.0
@@ -156,9 +166,11 @@ moon check --deny-warn
 ```bash
 python3 tools/check_consumer.py
 python3 tools/check_consumer.py --target wasm
-# 仅在正式发布后验证公共源安装
+# 在临时项目中通过公共注册表安装，不使用本地库覆盖
 python3 tools/check_consumer.py --registry
 ```
+
+公共源模式已在 Wasm、Wasm-GC、JS 和 Native 上验证 README 示例。默认目标为 JS，可将 `--registry` 与 `--target wasm`、`--target wasm-gc` 或 `--target native` 组合使用。
 
 默认模式用 `moon package` 创建 ZIP，在独立临时工作区解压并运行中英文 README 的完整示例。JS 验证还会启动仅监听本机的 HTTP 服务，发送 200 个请求，实测 5xx、慢请求、访客数、热门路由、P95 和 P99。使用 `--stdin` 可回放匿名化的 JSONL 日志。详见[网关输入格式与使用说明](https://github.com/joker530-Y/moon-sketch/blob/main/examples/gateway/README.md)。仓库中的开发命令、实验数据、脚本和业务示例不随库 ZIP 分发。
 
@@ -306,7 +318,7 @@ Events processed: 20000 (2 shards)
 - [x] **阶段 5**：补齐五种 JSON 快照、中英文使用说明与 API 速查
 - [x] **阶段 6**：百万级多分布实验、独立分位数复核、吞吐量与进程内存测量
 - [x] **阶段 7**：候选包独立消费验证、HTTP 网关集成和日志回放
-- [ ] **阶段 8**：核对发布账号、发布至 Mooncakes 并通过公共源验证消费方安装
+- [x] **阶段 8**：发布 Mooncakes 0.1.0，验证公共源安装、四后端消费示例与 HTTP 网关
 
 ---
 

@@ -1,8 +1,18 @@
 # moon-sketch
 
-[中文](./README.md) · [CI](https://github.com/joker530-Y/moon-sketch/actions/workflows/ci.yml) · [Apache-2.0](./LICENSE)
+[Mooncakes 0.1.0](https://mooncakes.io/docs/joker530-Y/moon-sketch) · [中文](./README.md) · [CI](https://github.com/joker530-Y/moon-sketch/actions/workflows/ci.yml) · [Apache-2.0](./LICENSE)
 
 A pure MoonBit library for approximate membership, distinct counts, frequency estimation and latency quantiles. It uses only the MoonBit standard library. CI covers Wasm, Wasm-GC, JavaScript and Native on Ubuntu.
+
+## Install
+
+Run this in an existing MoonBit module. Keep the uppercase `Y` in the publisher name.
+
+```bash
+moon add joker530-Y/moon-sketch@0.1.0
+```
+
+Import the packages you need in `moon.pkg`, for example `"joker530-Y/moon-sketch/tdigest"`. The version belongs in `moon.mod` only. The registry consumer has been verified on Wasm, Wasm-GC, JS and Native.
 
 ## Run from source
 
@@ -34,7 +44,7 @@ Bloom and HLL merges are idempotent. Replaying a CMS or t-digest snapshot adds i
 
 ## Use a local checkout
 
-Create an `app/` directory next to the cloned `moon-sketch/` directory. Put these three files in it. Once the module is published under this name on [Mooncakes](https://mooncakes.io/), you can instead run `moon add joker530-Y/moon-sketch@0.1.0` in your own module and import the packages you need.
+Create an `app/` directory next to the cloned `moon-sketch/` directory. Put these three files in it. For a registry install, use the command above and the same package imports and main function. Skip the workspace setup.
 
 **`app/moon.mod`**
 
@@ -125,7 +135,7 @@ The default check builds a ZIP with `moon package`, validates its contents, unpa
 
 For a single window, feed one JSON object per line with a normalized route template, anonymous visitor ID, integer HTTP status and nonnegative duration in milliseconds. See the [gateway example](https://github.com/joker530-Y/moon-sketch/blob/main/examples/gateway/README.md). The report includes exact request, 5xx, over-250-ms and rejected counts, plus estimated visitor count, top routes, P95 and P99. No raw URLs or personal identifiers should enter the stream.
 
-After `moon view joker530-Y/moon-sketch@0.1.0` confirms availability, run `python3 tools/check_consumer.py --registry` to exercise `moon add` without a workspace override.
+Run `python3 tools/check_consumer.py --registry` to exercise `moon add` without a workspace override.
 
 ## Snapshots
 

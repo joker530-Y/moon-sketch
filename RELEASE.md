@@ -1,6 +1,10 @@
 # Mooncakes 0.1.0 发布核对单
 
-候选模块为 `joker530-Y/moon-sketch@0.1.0`，目标为公开发布。以下步骤由维护者按顺序进行。发布前核对 [MoonBit 命令说明](https://docs.moonbitlang.com/en/latest/toolchain/moon/commands.html) 与 [模块配置](https://docs.moonbitlang.com/en/latest/toolchain/moon/module.html)。
+[joker530-Y/moon-sketch@0.1.0](https://mooncakes.io/docs/joker530-Y/moon-sketch) 已于 2026-12-28 16:03 UTC 公开发布，采用 Apache-2.0。对应[源码提交 446ff95](https://github.com/joker530-Y/moon-sketch/commit/446ff958e45dcdac2b815098cff049831331852e) 和[发布前 CI](https://github.com/joker530-Y/moon-sketch/actions/runs/52291796547)。该版本无需再次发布。
+
+公共注册表安装后，四个后端均运行了独立消费示例，Native 使用 WSL Ubuntu。JS 网关测试在本地发起 200 次请求，统计到 20 次 5xx 和 160 次 /catalog。另验证了四行 JSONL 样例的回放。下列流程供后续版本复用，届时需替换版本号。
+
+以下步骤由维护者按顺序进行。发布前核对 [MoonBit 命令说明](https://docs.moonbitlang.com/en/latest/toolchain/moon/commands.html) 与 [模块配置](https://docs.moonbitlang.com/en/latest/toolchain/moon/module.html)。
 
 ## 预检
 
