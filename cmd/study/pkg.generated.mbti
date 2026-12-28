@@ -74,11 +74,17 @@ pub fn hll_query(@hll.HyperLogLog) -> Double
 
 pub fn hll_snapshot(@hll.HyperLogLog) -> Int32
 
+pub fn restore(String) -> @tdigest.TDigest
+
+pub fn snapshot(@tdigest.TDigest) -> String
+
 pub fn top_add(@cms.HeavyHitter, String) -> Unit
 
 pub fn top_key(@cms.HeavyHitter, Int32) -> String
 
 pub fn top_new(Int32, Bool) -> @cms.HeavyHitter
+
+pub fn weighted(@tdigest.TDigest, Double, Double) -> Unit
 
 // Errors
 

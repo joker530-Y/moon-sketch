@@ -1,4 +1,5 @@
 import {
+  "moonbitlang/core/json",
   "joker530-Y/moon-sketch/bloom",
   "joker530-Y/moon-sketch/cms",
   "joker530-Y/moon-sketch/cuckoo",
