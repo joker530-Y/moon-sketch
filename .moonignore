@@ -1,8 +1,15 @@
-/RELEASE.md
-/experiments/
-/cmd/
-/tools/
-/examples/
-/.github/
-/_build/
-/.mooncakes/
+# Keep only the public library packages and their documentation.
+*
+!/LICENSE
+!/README.md
+!/README.en.md
+!/moon.mod
+!/bloom/
+!/cms/
+!/cuckoo/
+!/hash/
+!/hll/
+!/tdigest/
+!moon.pkg
+!*.mbt
+!pkg.generated.mbti
