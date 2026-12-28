@@ -4,6 +4,7 @@ package "joker530-y/moon-sketch/hash"
 import {
   "moonbitlang/core/buffer",
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
 }
 
 // Values
@@ -28,6 +29,10 @@ pub fn read_f64_le(Bytes, Int32) -> Double raise CodecError
 pub fn read_u32_le(Bytes, Int32) -> UInt32 raise CodecError
 
 pub fn read_u64_le(Bytes, Int32) -> UInt64 raise CodecError
+
+pub fn snapshot_bytes(@json.Json) -> Bytes?
+
+pub fn snapshot_json(Bytes) -> @json.Json
 
 pub fn splitmix64(UInt64) -> UInt64
 

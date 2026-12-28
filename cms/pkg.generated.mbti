@@ -3,6 +3,7 @@ package "joker530-y/moon-sketch/cms"
 
 import {
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
 }
 
 // Values
@@ -26,10 +27,12 @@ pub fn CountMinSketch::depth(Self) -> Int32
 pub fn CountMinSketch::estimate_bytes(Self, Bytes) -> UInt64
 pub fn CountMinSketch::estimate_string(Self, String) -> UInt64
 pub fn CountMinSketch::from_bytes(Bytes) -> Self raise CmsError
+pub fn CountMinSketch::from_json(@json.Json) -> Self raise CmsError
 pub fn CountMinSketch::memory_bytes(Self) -> Int32
 pub fn CountMinSketch::merge(Self, Self) -> Unit raise CmsError
 pub fn CountMinSketch::new(Int32, Int32) -> Self raise CmsError
 pub fn CountMinSketch::to_bytes(Self) -> Bytes
+pub fn CountMinSketch::to_json(Self) -> @json.Json
 pub fn CountMinSketch::total_count(Self) -> UInt64
 pub fn CountMinSketch::width(Self) -> Int32
 pub fn CountMinSketch::with_error_bounds(Double, Double) -> Self raise CmsError

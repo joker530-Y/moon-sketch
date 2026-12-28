@@ -3,6 +3,7 @@ package "joker530-y/moon-sketch/cuckoo"
 
 import {
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
 }
 
 // Values
@@ -22,6 +23,7 @@ pub fn CuckooFilter::contains_string(Self, String) -> Bool
 pub fn CuckooFilter::delete_bytes(Self, Bytes) -> Bool
 pub fn CuckooFilter::delete_string(Self, String) -> Bool
 pub fn CuckooFilter::from_bytes(Bytes) -> Self raise CuckooError
+pub fn CuckooFilter::from_json(@json.Json) -> Self raise CuckooError
 pub fn CuckooFilter::insert_bytes(Self, Bytes) -> Bool
 pub fn CuckooFilter::insert_string(Self, String) -> Bool
 pub fn CuckooFilter::len(Self) -> Int32
@@ -29,6 +31,7 @@ pub fn CuckooFilter::load_factor(Self) -> Double
 pub fn CuckooFilter::memory_bytes(Self) -> Int32
 pub fn CuckooFilter::new(Int32) -> Self raise CuckooError
 pub fn CuckooFilter::to_bytes(Self) -> Bytes
+pub fn CuckooFilter::to_json(Self) -> @json.Json
 
 // Type aliases
 

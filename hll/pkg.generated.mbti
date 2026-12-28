@@ -3,6 +3,7 @@ package "joker530-y/moon-sketch/hll"
 
 import {
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
 }
 
 // Values
@@ -23,6 +24,7 @@ pub fn HyperLogLog::add_u64(Self, UInt64) -> Unit
 pub fn HyperLogLog::clear(Self) -> Unit
 pub fn HyperLogLog::count(Self) -> Double
 pub fn HyperLogLog::from_bytes(Bytes) -> Self raise HllError
+pub fn HyperLogLog::from_json(@json.Json) -> Self raise HllError
 pub fn HyperLogLog::memory_bytes(Self) -> Int32
 pub fn HyperLogLog::merge(Self, Self) -> Unit raise HllError
 pub fn HyperLogLog::new(Int32) -> Self raise HllError
@@ -30,6 +32,7 @@ pub fn HyperLogLog::precision(Self) -> Int32
 pub fn HyperLogLog::register_count(Self) -> Int32
 pub fn HyperLogLog::relative_error(Self) -> Double
 pub fn HyperLogLog::to_bytes(Self) -> Bytes
+pub fn HyperLogLog::to_json(Self) -> @json.Json
 
 // Type aliases
 
