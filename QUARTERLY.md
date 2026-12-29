@@ -45,4 +45,6 @@ python3 -B tools/check_consumer.py --target js
 
 同轮百万 ASCII 键 JS 写入中，本库 HLL 为 8.617 百万次/秒，CMS 为 2.222，后者低于 Frequency 的 4.130 与 Kit 的 5.686。[原始数据](experiments/followup/keys.csv)仅支持对应参数和平台的比较。后续优先复核非 ASCII 键及 CMS 写入瓶颈。
 
+**后续复核**　[隔离实验](experiments/isolated/README.md)把三种频率拆到独立进程，324 个进程的查询和与逻辑载荷均匹配历史数据。相对 0.1.0 的一写一查 36 轮均胜。另有[真实 0.1.0 回滚演练](MIGRATION.md)及[接口检查](CONTRIBUTING.md#接口与迁移复核)。
+
 **开发与验证**　项目使用 AI 辅助代码、测试、文档和结果整理。复核依据包括[独立 Python 参考计算](experiments/verify.py)、[同生态方法与参数](experiments/peers/README.md)、[复测命令](experiments/followup/README.md)与原始 CSV。评测由项目方执行，独立性指参考实现和隔离进程。复跑完整实验会改写结果文件，建议使用独立克隆。

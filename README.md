@@ -15,7 +15,7 @@
 
 ## 安装
 
-以下命令安装公开版 0.1.0。下文开发版优化尚未发布。开发版新写入的压缩 t-digest 快照为 v4，0.1.0 无法读取。请先升级所有读取方。
+以下命令安装指定的 Mooncakes 版本。下文开发版优化尚未发布。开发版新写入的压缩 t-digest 快照为 v4，0.1.0 无法读取。请先升级所有读取方。同时读写的服务请按[切换与回滚指南](https://github.com/joker530-Y/moon-sketch/blob/main/MIGRATION.md)保留旧快照与事件偏移。
 
 在已有 MoonBit 模块中执行以下命令，保留用户名末尾的大写 `Y`。
 
@@ -60,7 +60,7 @@ cd moon-sketch
 # 静态检查（零警告）
 moon check --deny-warn
 
-# 运行全部单元测试（129 passed, 0 failed）
+# 运行全部单元测试
 moon test
 
 # 运行端到端流式分析 Demo
@@ -155,7 +155,7 @@ moon run .
 
 ### 从 Mooncakes 安装
 
-`joker530-Y/moon-sketch@0.1.0` 已公开发布。新建项目从模块目录执行以下命令，按上例配置 `moon.pkg` 和 `main.mbt` 即可使用，无需克隆库或创建 `moon.work`。已按文首命令安装时可跳过 `moon add`。
+新建项目从模块目录执行以下命令，按上例配置 `moon.pkg` 和 `main.mbt` 即可使用，无需克隆库或创建 `moon.work`。已按文首命令安装时可跳过 `moon add`。
 
 ```bash
 moon view joker530-Y/moon-sketch@0.1.0
@@ -174,7 +174,7 @@ python3 tools/check_consumer.py --target wasm
 python3 tools/check_consumer.py --registry
 ```
 
-公共源模式已在 Wasm、Wasm-GC、JS 和 Native 上验证 README 示例。默认目标为 JS，可将 `--registry` 与 `--target wasm`、`--target wasm-gc` 或 `--target native` 组合使用。
+公共源模式分别运行已安装归档自带的示例和当前仓库的示例，核验七个包的接口。公共源模式已在 Wasm、Wasm-GC、JS 和 Native 上验证 README 示例。默认目标为 JS，可将 `--registry` 与 `--target wasm`、`--target wasm-gc` 或 `--target native` 组合使用。
 
 默认模式用 `moon package` 创建 ZIP，在独立临时工作区解压并运行中英文 README 的完整示例。JS 验证还会启动仅监听本机的 HTTP 服务，发送 200 个请求，实测 5xx、慢请求、访客数、热门路由、P95 和 P99。使用 `--stdin` 可回放匿名化的 JSONL 日志。详见[网关输入格式与使用说明](https://github.com/joker530-Y/moon-sketch/blob/main/examples/gateway/README.md)。仓库中的开发命令、实验数据、脚本和业务示例不随库 ZIP 分发。
 
@@ -210,7 +210,7 @@ Bloom 的 `optimal_bit_count(n, p)` 和 `optimal_hash_count(m, n)` 可用于预�
 - **CMS** 默认写入 MCMS v2，每行单独选用确定性种子。ε、δ 用于估算尺寸，不能据此保证哈希行统计独立。读取 v1 时沿用原双哈希布局，继续更新、合并同版本或导出仍为 v1。不同版本无法直接合并，迁移时需要将原始事件重放到新的 v2 实例。
 - **计数溢出**。普通和保守更新将各计数器与总数分别限制在 UInt64 最大值。需要精确检查时使用 `s.add_checked_string("x", count=3UL, conservative=true)` 或 `add_checked_bytes`。检查式更新与合并遇到总数溢出会在写入前抛出 `InvalidParameter`。HeavyHitter 忽略零权重，估计相同时保留已有候选项。
 - **t-digest**。整数权重代表重复次数。在不同取值数不超过 compression 且尚未有损压缩时，分位数按展开样本的 (n−1)q 插值，CDF 对相同值计半权。出现小数权重、超过容量或合并压缩摘要后使用质心近似。保留的整数重复点占据相应秩区间。若总权重溢出或浮点加法会完全丢掉某一方的正权重，添加或合并会在写入前抛出 `InvalidParameter`。
-- **历史快照**。MTDG v1/v2 无法区分 P2.2 和 P2.2.1 的插值策略。默认按 P2.2 中秩语义恢复压缩质心。已知来源为 P2.2.1 时，使用 `@tdigest.TDigest::from_bytes(raw, p221_gaps=true)` 或给 `from_json` 传入同一参数。查询后再导出保持原字节，选项需要在每次读取时传入。成功添加、合并非空摘要或清空后采用新版策略。精确频次仍写 v2，开发版新压缩摘要写 v4，沿用 v2 的标记布局。0.1.0 写入的 v3 仍按旧间隙规则读取，极小权重下的数值下溢已修正。**0.1.0 无法读取 v4，请先升级所有读取方。**升级不能恢复旧质心已丢失的样本。
+- **历史快照**。MTDG v1/v2 无法区分 P2.2 和 P2.2.1 的插值策略。默认按 P2.2 中秩语义恢复压缩质心。已知来源为 P2.2.1 时，使用 `@tdigest.TDigest::from_bytes(raw, p221_gaps=true)` 或给 `from_json` 传入同一参数。查询后再导出保持原字节，选项需要在每次读取时传入。成功添加、合并非空摘要或清空后采用新版策略。精确频次仍写 v2，开发版新压缩摘要写 v4，沿用 v2 的标记布局。0.1.0 写入的 v3 仍按旧间隙规则读取，极小权重下的数值下溢已修正。**0.1.0 无法读取 v4，请先升级所有读取方。同时读写的服务请按[切换与回滚指南](https://github.com/joker530-Y/moon-sketch/blob/main/MIGRATION.md)保留旧快照与事件偏移。**升级不能恢复旧质心已丢失的样本。
 - **空间口径**。每个质心的逻辑载荷为两个 Double 和一个标志字节，共 17 B。v1 快照省略标志，因此可能小于逻辑载荷。实际分配还受运行时对齐和容器容量影响。
 
 ## 实测 Demo 输出（20,000 事件 / 2 分片）
@@ -288,6 +288,8 @@ Events processed: 20000 (2 shards)
 - **统计口径**。载荷仅计键、数组元素、位图、指纹、寄存器、计数器或合并后的质心，不含容器开销、空闲容量和排序工作区。快照大小取 `to_bytes().length()`，含格式头。表中未测量进程峰值内存或吞吐量。
 
 ## 百万级独立实验
+
+[P3.4.1 隔离进程复测](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/isolated/README.md) 在 Windows JS 上用 324 个进程分开测量三种查询频率。相对 0.1.0，每 1、8、64 条写入查询一次 P99 的配对中位倍数为 1.943、1.279、1.055。最后一组仍受启动次序影响。下面的历史共享进程结果使用不同测量方法。
 
 [开发版 P3.2.2 配对复测](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/followup/README.md) 相对 P3.2.1，JS 每 8 条写入查一次 P99 的吞吐量提高约 20%，每 64 条查询提高约 10%。新增的 `@hash.hash_string_words` 按低位、高位返回两个 UInt32，哈希值与已有协议一致。以下记录各自使用当时的实现。
 

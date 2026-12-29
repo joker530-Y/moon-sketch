@@ -2,6 +2,9 @@
 
 ## 开发中
 
+- 修复接近 Double 上限的权重在排序后累加溢出导致快照无法恢复的问题，保留原始格式。新增[混合版本切换与回滚演练](MIGRATION.md)。
+- 候选 ZIP 核验模块、运行时和双语示例版本。公共源验证分别执行归档与仓库示例，增加七包接口兼容检查和[独立进程复测](experiments/isolated/README.md)。
+
 [自 0.1.0 以来的提交](https://github.com/joker530-Y/moon-sketch/compare/446ff95...main)
 
 - t-digest 修正极小权重下溢、双峰远端跳变、离散高频值和降序流问题。压缩摘要新写入 MTDG v4。0.1.0 无法读取 v4，先升级所有读取方。历史 v1/v2 的插值选择和 v3 兼容方式见 [README](README.md#更新语义与快照兼容性)。

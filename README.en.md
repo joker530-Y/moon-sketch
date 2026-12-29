@@ -8,7 +8,7 @@ A pure MoonBit library for approximate membership, distinct counts, frequency es
 
 ## Install
 
-The command below installs 0.1.0. Development optimizations are unreleased. Upgrade all readers before writing compressed t-digest snapshots from main. Version 0.1.0 cannot read v4.
+The command below pins the Mooncakes dependency. Development optimizations are unreleased. Upgrade all readers before writing compressed t-digest snapshots from main. Version 0.1.0 cannot read v4. For mixed readers and writers, keep an immutable old checkpoint and ordered events. [Cutover and rollback](https://github.com/joker530-Y/moon-sketch/blob/main/MIGRATION.md).
 
 Run this in an existing MoonBit module. Keep the uppercase `Y` in the publisher name.
 
@@ -139,7 +139,7 @@ The default check builds a ZIP with `moon package`, validates its contents, unpa
 
 For a single window, feed one JSON object per line with a normalized route template, anonymous visitor ID, integer HTTP status and nonnegative duration in milliseconds. See the [gateway example](https://github.com/joker530-Y/moon-sketch/blob/main/examples/gateway/README.md). The report includes exact request, 5xx, over-250-ms and rejected counts, plus estimated visitor count, top routes, P95 and P99. No raw URLs or personal identifiers should enter the stream.
 
-Run `python3 tools/check_consumer.py --registry` to exercise `moon add` without a workspace override.
+Run `python3 tools/check_consumer.py --registry` to exercise `moon add` without a workspace override. This runs both the installed README and the repository example and compares seven public interfaces.
 
 ## Snapshots
 
@@ -152,10 +152,12 @@ Upgrade readers before writers. The JSON envelope preserves the binary version. 
 - New CMS instances use MCMS v2 with a distinct deterministic seed per row. The sizing formulas do not prove independence. Restored v1 instances keep double hashing for reads, updates, merges and writes. Mixed versions cannot merge. Replay source events to migrate.
 - Standard and conservative adds saturate each counter and the total at the UInt64 maximum. For atomic rejection use `add_checked_bytes` or `add_checked_string`, optionally with `conservative=true`. Checked updates and merges raise `InvalidParameter` before writing on overflow. HeavyHitter ignores zero weights, keeps incumbents on ties and returns a detached copy from `sketch()`. Use `clear()` on the tracker to reset it.
 - Integer weights represent repetitions. Before lossy compression, up to compression distinct values use type 7 quantiles and mid-rank CDFs. Fractional weights or compressed inputs use centroid interpolation. Adds and merges reject overflow or a positive operand lost entirely to rounding before any mutation.
-- MTDG v1/v2 cannot identify the originating interpolation policy. Compressed legacy summaries default to P2.2 mid-ranks. For known P2.2.1 snapshots pass `p221_gaps=true` to `from_bytes` or `from_json` on every read. Read-only round trips preserve the original bytes. Adding, merging nonempty input or clearing switches to the new policy. Exact histograms still use v2. Development builds write compressed summaries as v4 with the v2 flag layout. Restored v3 summaries retain the 0.1.0 gap policy with a numerical fix for tiny weights. **Upgrade every reader first. Version 0.1.0 cannot read v4.** Old centroids cannot recover discarded observations.
+- MTDG v1/v2 cannot identify the originating interpolation policy. Compressed legacy summaries default to P2.2 mid-ranks. For known P2.2.1 snapshots pass `p221_gaps=true` to `from_bytes` or `from_json` on every read. Read-only round trips preserve the original bytes. Adding, merging nonempty input or clearing switches to the new policy. Exact histograms still use v2. Development builds write compressed summaries as v4 with the v2 flag layout. Restored v3 summaries retain the 0.1.0 gap policy with a numerical fix for tiny weights. **Upgrade every reader first. Version 0.1.0 cannot read v4. For mixed readers and writers, keep an immutable old checkpoint and ordered events. [Cutover and rollback](https://github.com/joker530-Y/moon-sketch/blob/main/MIGRATION.md).** Old centroids cannot recover discarded observations.
 - The logical centroid size includes two doubles and a one-byte point flag. Plain v1 snapshots omit that flag and can be smaller than the logical payload.
 
 ## Read the benchmark
+
+[Isolated JS trials](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/isolated/README.md) used 324 fresh Node processes on Windows. Paired median throughput relative to 0.1.0 was 1.943×, 1.279× and 1.055× for P99 after every 1, 8 and 64 writes. The last result remains sensitive to launch order.
 
 [Development follow-up vs P3.2.1](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/followup/README.md) measures JS mixed workloads, CMS and HLL. The development API `@hash.hash_string_words` returns the low and high UInt32 words of the existing string hash, in that order.
 
