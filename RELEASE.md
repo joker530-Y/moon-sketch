@@ -8,7 +8,7 @@
 
 ## 预检
 
-1. 核实当前提交对应的 GitHub CI 通过，工作区干净。核对 moon.mod 与 moon_sketch.mbt 的候选版本。发布前两个 README、examples/gateway/moon.mod 和 tools/check_consumer.py 仍指向当前公开版本。ZIP 验证只在临时副本中切换到候选版本。只在受信任的开发环境执行登录，令牌不进入仓库或 CI 日志。
+1. 核实当前提交对应的 GitHub CI 通过，工作区干净。核对 moon.mod 与 moon_sketch.mbt 的候选版本。发布前同步两个 README 的版本标识、安装命令、示例依赖和发布状态，以及 examples/gateway/moon.mod。检查最终 ZIP 内原文，禁止打包后替换版本。tools/check_consumer.py 的 VERSION 和 SHA256 继续锁定上一公开版，公共源任务同时运行旧包自带示例和仓库示例。只在受信任的开发环境执行登录，令牌不进入仓库或 CI 日志。
 2. 执行 `moon whoami`，未登录时使用 `moon login`。核实当前账号有目标命名空间的发布权限。检查 `moon view joker530-Y/moon-sketch --versions` 是否已有相同版本。首次发布时查不到模块是可能的，不能据此认定命名空间可用。
 3. 执行 `moon fmt --check`、`moon info` 和 `git diff --exit-code`。在四后端分别运行 `moon check --deny-warn`、构建、测试和消费验证。可按 CI 中的命令逐项执行。
 4. 运行 `moon package --list` 和 `python3 tools/check_consumer.py`。ZIP 仅包含六个子包和根包的源码、测试、接口文件、模块及包配置、中英文说明和 LICENSE。任何额外数据、凭据、外部项目资料或缺失的许可文件均需在发布前处理。
@@ -17,7 +17,7 @@
 
 ## 发布后
 
-核对 [来源清单](REFERENCES.md) 和注册表索引的模块、版本、许可及未撤回状态。将下载 ZIP 的 SHA-256 与索引 checksum 比对，保留该值及发布提交。同步更新 tools/check_consumer.py 的 VERSION、SHA256、两个 README 的安装示例及网关依赖，再运行以下验证。不要为消除校验失败而直接替换摘要。
+核对 [来源清单](REFERENCES.md) 和注册表索引的模块、版本、许可及未撤回状态。将下载 ZIP 的 SHA-256 与索引 checksum 比对，保留该值及发布提交。更新 tools/check_consumer.py 的 VERSION 和 SHA256，再运行以下验证。在新归档通过验证前保留历史 API 基线。不要为消除校验失败而直接替换摘要。
 
 0.1.0 公共归档 SHA-256 为 `e6161d6c4c94d12078f509cc0146df26162fe875c91b0fdfd5740a9c34b1f396`。本地重新打包的开发版即使文件名相同也不能作为发布物。
 
@@ -29,7 +29,7 @@ python3 tools/check_consumer.py --registry --target wasm-gc
 python3 tools/check_consumer.py --registry --target native
 ```
 
-确认四个新建消费项目验证流程均成功，再更新 README 的发布状态和 Mooncakes 链接。如果索引尚未更新，先核对服务端结果，避免再次发布同一版本。
+确认四后端都成功运行发布归档自带的双语示例和仓库示例，再记录发布地址与实测结果。如果索引尚未更新，先核对服务端结果，避免再次发布同一版本。
 
 ## 从 0.1.0 迁移到开发版
 

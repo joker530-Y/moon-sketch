@@ -24,7 +24,7 @@ def run(folder, *args, capture=False):
 
 
 def unpack(folder):
-    version = re.search(r'^version = "([^"]+)"$', (ROOT / "moon.mod").read_text(encoding="utf-8"), re.M)[1]
+    version = module_version(ROOT)
     run(ROOT, "moon", "package")
     archive = ROOT / "_build/publish" / f"{MODULE.replace('/', '-')}-{version}.zip"
     tracked = set(run(ROOT, "git", "ls-files", capture=True).splitlines())
@@ -55,12 +55,57 @@ def unpack(folder):
     return version
 
 
-def example(readme):
+def module_version(folder):
+    text = (folder / "moon.mod").read_text(encoding="utf-8")
+    versions = re.findall(r'^version = "([^"]+)"$', text, re.M)
+    if len(versions) != 1 or f'name = "{MODULE}"' not in text.splitlines():
+        raise ValueError("Unexpected module identity")
+    return versions[0]
+
+
+def check_runtime(folder, version):
+    source = (folder / "moon_sketch.mbt").read_text(encoding="utf-8")
+    if f'pub let version : String = "{version}"' not in source.splitlines():
+        raise ValueError("Inconsistent runtime version")
+
+
+def example(readme, version=VERSION):
     text = readme.read_text(encoding="utf-8")
-    files = dict(re.findall(r"\*\*\x60app/(.*?)\x60\*\*\s+\x60{3}moonbit\n(.*?)\n\x60{3}", text, re.S))
-    if set(files) != {"moon.mod", "moon.pkg", "main.mbt"} or f'"{DEP}"' not in files["moon.mod"]:
+    dep = f"{MODULE}@{version}"
+    commands = re.findall(r"\bmoon (add|view) ([^\s\x60]+)", text)
+    badges = re.findall(r"\[Mooncakes ([^\]]+)\]", text)
+    if ("add", dep) not in commands or any(pin != dep for _, pin in commands) or any(
+        badge != version for badge in badges
+    ):
+        raise ValueError(f"Inconsistent install instructions in {readme.name}")
+    blocks = re.findall(r"\*\*\x60app/(.*?)\x60\*\*\s+\x60{3}moonbit\n(.*?)\n\x60{3}", text, re.S)
+    files = dict(blocks)
+    if len(blocks) != 3 or set(files) != {"moon.mod", "moon.pkg", "main.mbt"}:
         raise ValueError(f"Missing consumer example in {readme.name}")
+    if re.findall(r'"([^"]+@[^"]+)"', files["moon.mod"]) != [dep]:
+        raise ValueError(f"Unexpected example pin in {readme.name}")
     return files, text.split("\x60\x60\x60text\n", 1)[1].split("\n\x60\x60\x60", 1)[0]
+
+
+def examples(folder, version):
+    pair = example(folder / "README.md", version)
+    if example(folder / "README.en.md", version) != pair:
+        raise ValueError(f"README consumers differ in {folder}")
+    return pair
+
+
+def write_example(app, pair):
+    app.mkdir()
+    for name, content in pair[0].items():
+        (app / name).write_text(content + "\n", encoding="utf-8")
+
+
+def run_example(app, expected, target, label):
+    run(app, "moon", "check", "--deny-warn", "--target", target)
+    actual = run(app, "moon", "run", ".", "--target", target, capture=True).strip()
+    if actual != expected:
+        raise ValueError((label, actual, expected))
+    print(f"README verified on {target} via {label}", file=sys.stderr, flush=True)
 
 
 def verify_install(folder, home):
@@ -77,21 +122,18 @@ def verify_install(folder, home):
 
 def check(root, args):
     library = root / "library"
-    if not args.registry:
-        candidate = unpack(library)
+    candidate = module_version(ROOT) if args.registry else unpack(library)
     docs = ROOT if args.registry else library
-    files, expected = example(docs / "README.md")
-    if example(docs / "README.en.md") != (files, expected):
-        raise ValueError("README consumers differ")
+    check_runtime(docs, candidate)
+    pair = examples(docs, candidate)
     app = root / "analytics"
-    app.mkdir()
-    for name, content in files.items():
-        (app / name).write_text(content + "\n", encoding="utf-8")
+    write_example(app, pair)
     gateway = root / "gateway"
     shutil.copytree(ROOT / "examples/gateway", gateway,
                     ignore=shutil.ignore_patterns("_build", ".mooncakes"))
+    if f'"{MODULE}@{candidate}"' not in (gateway / "moon.mod").read_text(encoding="utf-8"):
+        raise ValueError("Unexpected gateway version")
     if args.registry:
-        # No moon.work, path dependency or vendored library in this mode.
         home = Path(os.environ.get("MOON_HOME", Path.home() / ".moon"))
         run(app, "moon", "update")
         for folder in ([app, gateway] if args.target == "js" else [app]):
@@ -101,20 +143,18 @@ def check(root, args):
             if f'"{DEP}"' not in mod.read_text(encoding="utf-8"):
                 raise ValueError("Unexpected dependency selection")
             verify_install(folder, home)
+        installed = app / ".mooncakes" / MODULE
+        if module_version(installed) != VERSION:
+            raise ValueError("Unexpected published version")
+        check_runtime(installed, VERSION)
+        published = examples(installed, VERSION)
+        archive_app = root / "published"
+        write_example(archive_app, published)
+        run_example(archive_app, published[1], args.target, "published README")
+        verify_install(archive_app, home)
     else:
-        for folder in (app, gateway):
-            mod = folder / "moon.mod"
-            text = mod.read_text(encoding="utf-8")
-            if f'"{DEP}"' not in text:
-                raise ValueError(f"Expected {DEP} in {folder.name}")
-            mod.write_text(text.replace(DEP, f"{MODULE}@{candidate}"), encoding="utf-8")
         run(root, "moon", "work", "init", "analytics", "gateway", "library")
-    run(app, "moon", "check", "--deny-warn", "--target", args.target)
-    actual = run(app, "moon", "run", ".", "--target", args.target, capture=True).strip()
-    if actual != expected:
-        raise ValueError(("README output", actual, expected))
-    print(f"README verified on {args.target} via {'registry' if args.registry else 'ZIP'}",
-          file=sys.stderr, flush=True)
+    run_example(app, pair[1], args.target, "registry" if args.registry else "ZIP")
     if args.target != "js":
         return
     run(gateway, "moon", "check", "--deny-warn", "--target", "js")
