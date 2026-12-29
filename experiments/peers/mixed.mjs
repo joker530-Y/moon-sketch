@@ -18,11 +18,25 @@ function run(batch, length) {
   const ms = performance.now() - begin;
   return { batch, length, ms, checksum, payload: m.digest_payload(s) };
 }
-for (const b of [1, 8, 64]) run(b, 8192);
-const order = [1, 8, 64];
-const rows = [];
-for (let i = 0; i < 3; ++i) {
+// One cadence per fresh VM. Preserve the original shared-VM protocol
+// when no fourth argument is provided for historical reproductions.
+if (process.argv[4] !== undefined) {
+  const batch = Number(process.argv[4]);
+  if (![1, 8, 64].includes(batch)) throw Error('invalid cadence');
+  run(batch, 8192);
   global.gc();
-  rows.push(run(order[(i + Number(process.argv[3])) % 3], 32768));
+  console.log(JSON.stringify([run(batch, 32768)]));
+} else {
+  shared();
 }
-console.log(JSON.stringify(rows));
+
+function shared() {
+  for (const b of [1, 8, 64]) run(b, 8192);
+  const order = [1, 8, 64];
+  const rows = [];
+  for (let i = 0; i < 3; ++i) {
+    global.gc();
+    rows.push(run(order[(i + Number(process.argv[3])) % 3], 32768));
+  }
+  console.log(JSON.stringify(rows));
+}

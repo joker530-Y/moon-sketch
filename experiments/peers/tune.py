@@ -12,7 +12,10 @@ from pathlib import Path
 import build
 
 BASE = "6365336fc6205bb225b7182bf0d49669dbbd4dd5"
-if "--followup" in sys.argv:
+if sys.argv[2] == "isolated":
+    BASE = "77e88aaa0e1ff441cb2f26a085faedc323883c11"
+    OUT = build.HERE.parent / "isolated"
+elif "--followup" in sys.argv:
     sys.argv.remove("--followup")
     BASE = "77e88aaa0e1ff441cb2f26a085faedc323883c11"
     OUT = build.HERE.parent / "followup"
@@ -43,7 +46,7 @@ def mixed():
     from itertools import permutations
 
     folders = {"base": OLD, "current": ROOT}
-    release = sys.argv[2] == "release"
+    release = sys.argv[2] in ("release", "isolated")
     if release:
         module, version, checksum = build.PINS["release"]
         archive = (
@@ -65,6 +68,8 @@ def mixed():
             cwd=folder,
             check=True,
         )
+    if sys.argv[2] == "isolated":
+        return isolated(folders, orders)
     rows = []
     for i in range(12):
         checks = {}
@@ -81,6 +86,29 @@ def mixed():
                 assert checks.setdefault(key, value) == value
                 rows.append(dict(version=name, trial=i, **row))
     save("release.csv" if release else "mixed.csv", rows)
+
+
+def isolated(folders, orders):
+    rows = []
+    batches = [1, 8, 64]
+    for trial in range(36):
+        for slot in range(3):
+            batch = batches[(slot + trial // 6) % 3]
+            checks = set()
+            for position, name in enumerate(orders[trial % 6]):
+                data = json.loads(subprocess.check_output([
+                    "node", "--expose-gc", build.HERE / "mixed.mjs",
+                    folders[name], str(trial), str(batch),
+                ]))
+                if len(data) != 1 or data[0]["batch"] != batch:
+                    raise ValueError("Expected one isolated cadence")
+                row = data[0]
+                checks.add((row["checksum"], row["payload"]))
+                rows.append(dict(trial=trial, slot=slot, position=position, version=name, **row))
+            if len(checks) != 1:
+                raise ValueError(("mixed result mismatch", trial, batch))
+        print("Completed trial", trial + 1, flush=True)
+    save("runs.csv", rows)
 
 
 def peers():
@@ -247,11 +275,12 @@ def accuracy():
 
 
 if __name__ == "__main__":
-    if sys.argv[2] in ("mixed", "peers", "accuracy", "release"):
+    if sys.argv[2] in ("mixed", "peers", "accuracy", "release", "isolated"):
         baseline()
     {
         "release": mixed,
         "mixed": mixed,
+        "isolated": mixed,
         "peers": peers,
         "accuracy": accuracy,
         "wire": wire,
