@@ -48,6 +48,20 @@ class ReleaseTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "install"):
                 consumer.example(p, version)
 
+    def test_existing_zip_rejects_modified_readme_before_extraction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "candidate.zip"
+            destination = Path(tmp) / "library"
+            with zipfile.ZipFile(archive, "w") as z:
+                for name in ["moon.mod", "LICENSE", "README.md", "README.en.md"]:
+                    data = (consumer.ROOT / name).read_bytes()
+                    z.writestr(name, data + b"!" if name == "README.md" else data)
+            with patch.object(consumer, "run", return_value="") as command:
+                with self.assertRaisesRegex(ValueError, "archive content differs"):
+                    consumer.unpack(destination, archive)
+                command.assert_called_once_with(consumer.ROOT, "git", "ls-files", capture=True)
+            self.assertFalse(destination.exists())
+
     def test_wrong_runtime(self):
         with self.assertRaisesRegex(ValueError, "runtime"):
             consumer.check_runtime(consumer.ROOT, "9.9.9")

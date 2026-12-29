@@ -66,4 +66,6 @@ jobs:
           python3 -B tools/test_consumer.py
 
       - name: Verify packaged module from isolated consumers
-        run: python3 tools/check_consumer.py --target "$TARGET"
+        run: |
+          moon package
+          python3 -B tools/check_consumer.py --archive _build/publish/*.zip --target "$TARGET"

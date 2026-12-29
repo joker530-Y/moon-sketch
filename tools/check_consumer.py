@@ -23,10 +23,12 @@ def run(folder, *args, capture=False):
                           stdout=subprocess.PIPE if capture else (sys.stdout if args[0] == "node" else sys.stderr)).stdout
 
 
-def unpack(folder):
+def unpack(folder, archive=None):
     version = module_version(ROOT)
-    run(ROOT, "moon", "package")
-    archive = ROOT / "_build/publish" / f"{MODULE.replace('/', '-')}-{version}.zip"
+    if archive is None:
+        run(ROOT, "moon", "package")
+        archive = ROOT / "_build/publish" / f"{MODULE.replace('/', '-')}-{version}.zip"
+    print(f"ZIP SHA-256 {hashlib.sha256(archive.read_bytes()).hexdigest()}", file=sys.stderr)
     tracked = set(run(ROOT, "git", "ls-files", capture=True).splitlines())
     allowed = {"moon.mod", "LICENSE", "README.md", "README.en.md"}
     for path in tracked:
@@ -156,10 +158,14 @@ def verify_install(folder, home):
 
 def check(root, args):
     library = root / "library"
-    candidate = module_version(ROOT) if args.registry else unpack(library)
+    candidate = module_version(ROOT) if args.registry else unpack(library, args.archive)
     docs = ROOT if args.registry else library
     check_runtime(docs, candidate)
     pair = examples(docs, candidate)
+    if args.archive:
+        # Exercise the exact package before adding either consumer to the workspace.
+        run(library, "moon", "check", "--deny-warn", "--target", args.target)
+        run(library, "moon", "test", "--target", args.target)
     app = root / "analytics"
     write_example(app, pair)
     gateway = root / "gateway"
@@ -202,13 +208,15 @@ def check(root, args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--registry", action="store_true", help="Use moon add after publication")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--archive", type=Path, help="Verify and test an existing ZIP against this checkout")
+    mode.add_argument("--registry", action="store_true", help="Use moon add after publication")
     parser.add_argument("--target", default="js", choices=["wasm", "wasm-gc", "js", "native"])
     parser.add_argument("--stdin", action="store_true", help="Replay normalized JSONL instead of demo traffic")
-    parser.add_argument("--api-only", action="store_true", help="Compare generated interfaces with the release commit")
+    mode.add_argument("--api-only", action="store_true", help="Compare generated interfaces with the release commit")
     options = parser.parse_args()
     if options.api_only:
-        if options.registry or options.stdin:
+        if options.stdin:
             parser.error("--api-only runs separately")
         check_api()
         sys.exit(0)
