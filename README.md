@@ -1,5 +1,7 @@
 # moon-sketch
 
+[季度验收](https://github.com/joker530-Y/moon-sketch/blob/main/QUARTERLY.md) · [贡献指南](https://github.com/joker530-Y/moon-sketch/blob/main/CONTRIBUTING.md) · [变更记录](https://github.com/joker530-Y/moon-sketch/blob/main/CHANGELOG.md) · [许可与来源](https://github.com/joker530-Y/moon-sketch/blob/main/REFERENCES.md) · [公共源验证](https://github.com/joker530-Y/moon-sketch/blob/main/.github/workflows/registry.yml)
+
 [Mooncakes 0.1.0](https://mooncakes.io/docs/joker530-Y/moon-sketch) · [English](./README.en.md) · [API 速查](#api-速查) · [精度与存储基准](#精度与存储基准) · [Apache-2.0](./LICENSE)
 
 [![CI](https://github.com/joker530-Y/moon-sketch/actions/workflows/ci.yml/badge.svg)](https://github.com/joker530-Y/moon-sketch/actions/workflows/ci.yml)
@@ -12,6 +14,8 @@
 ---
 
 ## 安装
+
+以下命令安装公开版 0.1.0。下文开发版优化尚未发布。开发版新写入的压缩 t-digest 快照为 v4，0.1.0 无法读取。请先升级所有读取方。
 
 在已有 MoonBit 模块中执行以下命令，保留用户名末尾的大写 `Y`。
 

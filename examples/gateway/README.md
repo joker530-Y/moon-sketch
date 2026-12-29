@@ -8,7 +8,6 @@
 
 ```bash
 python3 tools/check_consumer.py
-python3 tools/check_consumer.py --registry --target js
 python3 tools/check_consumer.py --stdin < examples/gateway/sample.jsonl
 ```
 
@@ -42,7 +41,7 @@ Get-Content examples/gateway/sample.jsonl | python tools/check_consumer.py --std
 
 ## 使用已发布的 0.1.0
 
-以下命令在独立临时项目里运行 `moon add joker530-Y/moon-sketch@0.1.0`，不创建本地工作区。首次安装需要访问 Mooncakes。
+以下命令在独立临时项目里运行 `moon add joker530-Y/moon-sketch@0.1.0`，不创建本地工作区。每次运行都会访问 Mooncakes 刷新索引，已缓存的发布包可以复用。
 
 ```bash
 python3 tools/check_consumer.py --registry

@@ -25,7 +25,7 @@ done
 ## 两种消费检查
 
 - 默认从源码打包，在临时工作区验证 README 和 ZIP 字节。失败时先核对接口、打包清单和双语示例。
-- [公共源任务](.github/workflows/registry.yml) 在 main 推送、每周一 03:17 UTC 或手动触发。用 `python3 -B tools/check_consumer.py --registry --target js` 复现，可更换后端。它刷新公共索引，在工作区外安装固定版本，按 `MOON_HOME`（默认 `HOME/.moon`）下的缓存归档核验摘要和安装内容。JS 还运行 [HTTP 网关](examples/gateway/README.md)。该任务只读，无发布步骤。
+- [公共源任务](.github/workflows/registry.yml) 在 main 推送、每周一 03:17 UTC 或手动触发。用 `python3 -B tools/check_consumer.py --registry --target js` 复现，可更换后端。它刷新公共索引，在工作区外安装固定版本，按 `MOON_HOME`（默认 `$HOME/.moon`）下的缓存归档核验摘要和安装内容。JS 还运行 [HTTP 网关](examples/gateway/README.md)。该任务只读，无发布步骤。
 - 公共源失败时记录工具版本、后端及失败步骤。区分网络或索引失败、工具链缓存路径变化、校验值异常和示例输出差异。不要用工作区替换公共依赖来消除报错。
 
 ## 提交前

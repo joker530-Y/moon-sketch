@@ -1,10 +1,14 @@
 # moon-sketch
 
+[Review evidence](https://github.com/joker530-Y/moon-sketch/blob/main/QUARTERLY.md) · [Contributing](https://github.com/joker530-Y/moon-sketch/blob/main/CONTRIBUTING.md) · [Changes](https://github.com/joker530-Y/moon-sketch/blob/main/CHANGELOG.md) · [Sources and licensing](https://github.com/joker530-Y/moon-sketch/blob/main/REFERENCES.md) · [Registry checks](https://github.com/joker530-Y/moon-sketch/blob/main/.github/workflows/registry.yml)
+
 [Mooncakes 0.1.0](https://mooncakes.io/docs/joker530-Y/moon-sketch) · [中文](./README.md) · [CI](https://github.com/joker530-Y/moon-sketch/actions/workflows/ci.yml) · [Apache-2.0](./LICENSE)
 
 A pure MoonBit library for approximate membership, distinct counts, frequency estimation and latency quantiles. It uses only the MoonBit standard library. CI covers Wasm, Wasm-GC, JavaScript and Native on Ubuntu.
 
 ## Install
+
+The command below installs 0.1.0. Development optimizations are unreleased. Upgrade all readers before writing compressed t-digest snapshots from main. Version 0.1.0 cannot read v4.
 
 Run this in an existing MoonBit module. Keep the uppercase `Y` in the publisher name.
 

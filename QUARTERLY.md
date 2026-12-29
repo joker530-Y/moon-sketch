@@ -1,0 +1,48 @@
+# moon-sketch · 十二月新项目验收与季度评审索引
+
+[赛事官网](https://moonbitlang.github.io/Hackathon2026/) · [赛事章程](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd) · [公开版本](https://mooncakes.io/docs/joker530-Y/moon-sketch) · [开发记录](CHANGELOG.md)
+
+2026-12-29 按章程 §5.1 整理自查。§4.3 标有“8，9，10”，下文借用其四个维度整理证据，十二月评选办法以赛事方更新为准。本页不代表验收结论。
+
+**应用问题**　一个网关窗口内要统计访客、热门路由和延迟尾部。保存每条请求再排序会随流量增长。示例逐条更新 HLL、CMS 和 t-digest，保留精确请求数和错误数作为对照。成员过滤可单独用于去重预筛和可删除集合，涉及精确判断时仍要向权威数据源核实。
+
+## 最短复核路径
+
+在克隆的仓库根目录运行，环境见[贡献指南](CONTRIBUTING.md)。先验证公开包，再验证当前源码。开发版尚未单独发版，请用提交号区分。
+
+```bash
+git rev-parse HEAD
+moon version --all
+python3 -B tools/check_consumer.py --registry --target js
+moon run cmd/demo --target wasm
+moon test --target wasm
+python3 -B tools/check_consumer.py --target js
+```
+
+两次消费检查都应匹配双语 README 的确定性输出。网关另发 200 个回环 HTTP 请求，预期 20 个 5xx、约 40 名访客、约 160 次 /catalog。延迟随运行环境变化。[回放格式与样例](examples/gateway/README.md) 可用于接入脱敏事件。这里验证的是模拟流量和集成路径，尚无第三方生产采用证据。
+
+## §5.1 新项目逐项核对
+
+| 核对项 | 可检查的证据 |
+|---|---|
+| MoonBit 主体 | [模块清单](moon.mod)、[根包](moon.pkg)、[子包 API](README.md#api-速查)。Node.js 承担示例 HTTP I/O，Python 负责实验复核与消费检查 |
+| 公开仓库及提交 | [main 历史](https://github.com/joker530-Y/moon-sketch/commits/main/) 和[首发后增量](https://github.com/joker530-Y/moon-sketch/compare/446ff95...338fcf1) |
+| 结构及功能 | [哈希](hash/)、[Bloom](bloom/)、[Cuckoo](cuckoo/)、[HLL](hll/)、[CMS](cms/)、[分位数](tdigest/) 各有接口与实现。除 Cuckoo 外四种结构可合并 |
+| 安装与使用 | [中文示例](README.md#在自己的项目中使用)和[英文示例](README.en.md)提取到新模块编译执行 |
+| 持续集成 | [338fcf1 的远端记录](https://github.com/joker530-Y/moon-sketch/actions/runs/52473797301) 覆盖四后端检查、构建、测试、演示、基准及 ZIP 消费。新增[公共源任务](.github/workflows/registry.yml)单独运行 |
+| 可运行示例 | [双分片 Demo](cmd/demo/) 与 [HTTP 网关](examples/gateway/) |
+| 核心测试 | 上述提交每后端 129 项通过。见[参数边界](bounds_test.mbt)、[二进制](snapshot_test.mbt)、[JSON](json_test.mbt)和各子包测试 |
+| Mooncakes | [0.1.0 发布记录与归档摘要](RELEASE.md)，公开源码固定到 [446ff95](https://github.com/joker530-Y/moon-sketch/tree/446ff95) |
+| 开源合规 | [Apache-2.0](LICENSE)、[算法与外部材料来源](REFERENCES.md)、[归档校验](tools/check_consumer.py) |
+
+## 季度评审证据与局限
+
+**工程深度**　五种结构统一提供二进制与 JSON 往返。MCMS v1 沿用原行哈希，不能与 v2 合并。历史 MTDG v1/v2 依赖来源选择插值方式。开发版读取 v3，新压缩摘要写 v4，0.1.0 会拒绝 v4。应先升级读取方。[迁移说明](README.md#更新语义与快照兼容性)和[兼容复核](experiments/followup/README.md)覆盖读写方向及加权流。
+
+**技术攻关**　[极小权重、双峰与重复值](experiments/robust/results.md)解释插值策略变化。[配对实测](experiments/followup/tables.md)中，Windows JS 百万条 Pareto 初始摘要一写一查相对 0.1.0 的中位倍数为 1.860×。64 写一查为 1.024×，95% 重采样区间 0.982–1.435，未证明有稳定提升。单摘要留存也未证实较 P3.2.1 改善。
+
+**生态增量与 §4.1**　[三个现有项目](experiments/peers/README.md)在去重、频次和分位数上均有重叠。单项需求可以直接采用已有实现。本库将两类成员过滤、可合并统计和历史快照恢复放在同一套四后端 API 下，网关只需一个库依赖。跨包协议与历史迁移需要一起验证，这是独立维护这组接口的理由。通用测试输入和评测方法可供其他项目复用。未将对照实验算作上游贡献。
+
+同轮百万 ASCII 键 JS 写入中，本库 HLL 为 8.617 百万次/秒，CMS 为 2.222，后者低于 Frequency 的 4.130 与 Kit 的 5.686。[原始数据](experiments/followup/keys.csv)仅支持对应参数和平台的比较。后续优先复核非 ASCII 键及 CMS 写入瓶颈。
+
+**开发与验证**　项目使用 AI 辅助代码、测试、文档和结果整理。复核依据包括[独立 Python 参考计算](experiments/verify.py)、[同生态方法与参数](experiments/peers/README.md)、[复测命令](experiments/followup/README.md)与原始 CSV。评测由项目方执行，独立性指参考实现和隔离进程。复跑完整实验会改写结果文件，建议使用独立克隆。
