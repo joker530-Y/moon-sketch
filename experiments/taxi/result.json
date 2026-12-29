@@ -1,0 +1,26 @@
+{
+  "packed_exact_bytes": {
+    "routes": 102836,
+    "frequencies": 205672,
+    "seconds": 11731836
+  },
+  "sha256": "c4d59da7bbc8abaeeeb1727947ee93d9891a71acb42854bd80db1571b2030510",
+  "source_rows": 2964624,
+  "exact_routes": 25709,
+  "exact_p99_seconds": 3588.0,
+  "rows": 2932959,
+  "hll_routes": 26016.76667323272,
+  "p99_seconds": 3585.3337515511116,
+  "hottest": {
+    "route": "237-236",
+    "count": 21883,
+    "estimate": 21883
+  },
+  "cms_exact_keys": 10079,
+  "cms_total_overcount": 138229,
+  "snapshot_bytes": {
+    "hll": 4102,
+    "cms": 262165,
+    "digest": 1793
+  }
+}
