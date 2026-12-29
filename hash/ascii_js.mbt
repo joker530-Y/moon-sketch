@@ -1,13 +1,21 @@
 // Reuse the initial FNV states for HLL and common CMS rows.
 // Arbitrary seeds follow the same computation.
-///|
-#cfg(target="js")
-let hll_start : UInt64 = FNV_OFFSET_BASIS ^ splitmix64(0x6a09e667f3bcc908UL)
 
 ///|
 #cfg(target="js")
-let row_starts : FixedArray[UInt64] = FixedArray::makei(8, i => {
-  FNV_OFFSET_BASIS ^ splitmix64(0x243f6a8885a308d3UL + i.to_uint64())
+fn limbs(seed : UInt64) -> (UInt32, UInt32) {
+  let h = FNV_OFFSET_BASIS ^ splitmix64(seed)
+  (h.to_uint(), (h >> 32).to_uint())
+}
+
+///|
+#cfg(target="js")
+let hll_start : (UInt32, UInt32) = limbs(0x6a09e667f3bcc908UL)
+
+///|
+#cfg(target="js")
+let row_starts : FixedArray[(UInt32, UInt32)] = FixedArray::makei(8, i => {
+  limbs(0x243f6a8885a308d3UL + i.to_uint64())
 })
 
 ///|
@@ -19,23 +27,53 @@ pub fn hash_string(s : String, seed~ : UInt64 = 0UL) -> UInt64 {
   } else if row < 8UL {
     row_starts[row.to_int()]
   } else {
-    FNV_OFFSET_BASIS ^ splitmix64(seed)
+    limbs(seed)
   }
-  let mut lo = h.to_uint()
-  let mut hi = (h >> 32).to_uint()
-  // FNV prime = 2^40 + 435. The low limb product fits in 41 bits,
-  // exactly representable as a JS Number, including its carry.
+  let mut lo = h.0
+  let mut hi = h.1
+  // FNV prime = 2^40 + 435. Split the low limb at bit 16
+  // to recover the carry without a floating point conversion.
   for i in 0..<s.length() {
     let u = s[i].to_int()
     if u >= 128 {
       return hash_bytes(@utf8.encode(s), seed~)
     }
     lo = lo ^ u.reinterpret_as_uint()
-    let carry = (lo.to_double() * (435.0 / 4294967296.0)).to_uint()
+    let carry = ((lo >> 16) * 435U + (((lo & 65535U) * 435U) >> 16)) >> 16
     hi = hi * 435U + (lo << 8) + carry
     lo = lo * 435U
   }
-  splitmix64(
-    (hi.to_uint64() << 32) | (lo ^ s.length().reinterpret_as_uint()).to_uint64(),
-  )
+  finish(lo ^ s.length().reinterpret_as_uint(), hi)
+}
+
+///|
+// Upper limb of the unsigned product. Each intermediate fits in 32 bits.
+#cfg(target="js")
+fn product_high(x : UInt32, y : UInt32) -> UInt32 {
+  let a = x >> 16
+  let b = x & 65535U
+  let c = y >> 16
+  let d = y & 65535U
+  let cross = a * d + ((b * d) >> 16)
+  a * c + (cross >> 16) + (((cross & 65535U) + b * c) >> 16)
+}
+
+///|
+// Same SplitMix64 permutation as the byte path. Only cross the JS
+// BigInt boundary once, when returning the complete hash.
+#cfg(target="js")
+fn finish(low : UInt32, high : UInt32) -> UInt64 {
+  let mut lo = low + 0x7f4a7c15U
+  let mut hi = high + 0x9e3779b9U + (if lo < low { 1U } else { 0U })
+  lo = lo ^ (lo >> 30) ^ (hi << 2)
+  hi = hi ^ (hi >> 30)
+  hi = hi * 0x1ce4e5b9U + lo * 0xbf58476dU + product_high(lo, 0x1ce4e5b9U)
+  lo = lo * 0x1ce4e5b9U
+  lo = lo ^ (lo >> 27) ^ (hi << 5)
+  hi = hi ^ (hi >> 27)
+  hi = hi * 0x133111ebU + lo * 0x94d049bbU + product_high(lo, 0x133111ebU)
+  lo = lo * 0x133111ebU
+  lo = lo ^ (lo >> 31) ^ (hi << 1)
+  hi = hi ^ (hi >> 31)
+  (hi.to_uint64() << 32) | lo.to_uint64()
 }
