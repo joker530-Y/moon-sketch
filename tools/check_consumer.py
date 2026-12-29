@@ -12,8 +12,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = "joker530-Y/moon-sketch"
-VERSION = "0.1.0"  # Public consumer pin, independent of candidate ZIP version.
-SHA256 = "e6161d6c4c94d12078f509cc0146df26162fe875c91b0fdfd5740a9c34b1f396"
+VERSION = "0.2.0"  # Public consumer pin, independent of candidate ZIP version.
+SHA256 = "5106a3218206ae11274d714ab57dd2f7b03e84d9ade4c7ed2fadc376011b1f0d"
 DEP = f"{MODULE}@{VERSION}"
 PACKAGES = {"bloom", "cms", "cuckoo", "hash", "hll", "tdigest"}
 
