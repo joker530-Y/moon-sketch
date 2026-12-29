@@ -153,6 +153,8 @@ Upgrade readers before writers. The JSON envelope preserves the binary version. 
 
 ## Read the benchmark
 
+[Development follow-up vs P3.2.1](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/followup/README.md) measures JS mixed workloads, CMS and HLL. The development API `@hash.hash_string_words` returns the low and high UInt32 words of the existing string hash, in that order.
+
 [Development measurements vs P3.2](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/tuning/README.md) show 1.507× CMS and 1.481× HLL paired JS write throughput on ASCII keys. Retained heap per digest fell about 10% at 10,000 observations. Querying after each write improved, but querying every eighth write was slower than 0.1.0 on Windows JS.
 
 [Four MoonBit projects compared](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/peers/README.md) covers CMS, HLL and quantiles on Native and JS. With equal CMS dimensions the four implementations showed similar mean count errors. This development build had the highest Native CMS write throughput, while Kit and Frequency wrote faster on JS. See the report for workload limits, memory measurements and snapshot compatibility.

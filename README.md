@@ -56,7 +56,7 @@ cd moon-sketch
 # 静态检查（零警告）
 moon check --deny-warn
 
-# 运行全部单元测试（126 passed, 0 failed）
+# 运行全部单元测试（129 passed, 0 failed）
 moon test
 
 # 运行端到端流式分析 Demo
@@ -284,6 +284,8 @@ Events processed: 20000 (2 shards)
 - **统计口径**。载荷仅计键、数组元素、位图、指纹、寄存器、计数器或合并后的质心，不含容器开销、空闲容量和排序工作区。快照大小取 `to_bytes().length()`，含格式头。表中未测量进程峰值内存或吞吐量。
 
 ## 百万级独立实验
+
+[开发版 P3.2.2 配对复测](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/followup/README.md) 相对 P3.2.1，JS 每 8 条写入查一次 P99 的吞吐量提高约 20%，每 64 条查询提高约 10%。新增的 `@hash.hash_string_words` 按低位、高位返回两个 UInt32，哈希值与已有协议一致。以下记录各自使用当时的实现。
 
 [开发版 P3.2.1 配对复测](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/tuning/README.md) 相对 P3.2，JS 百万条 ASCII 键流的 CMS 和 HLL 写入吞吐量分别为 1.507× 和 1.481×。万条输入的分位数摘要留存中位数从 9677 B 降至 8715 B。Windows JS 一写一查改善，但每 8 次写入查询一次仍慢于 0.1.0。以下为历史实验。
 

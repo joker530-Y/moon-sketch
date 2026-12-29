@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import os
 import subprocess
 import sys
 import zipfile
@@ -11,7 +12,12 @@ from pathlib import Path
 import build
 
 BASE = "6365336fc6205bb225b7182bf0d49669dbbd4dd5"
-OUT = build.HERE.parent / "tuning"
+if "--followup" in sys.argv:
+    sys.argv.remove("--followup")
+    BASE = "77e88aaa0e1ff441cb2f26a085faedc323883c11"
+    OUT = build.HERE.parent / "followup"
+else:
+    OUT = build.HERE.parent / "tuning"
 ROOT = build.ROOT
 WORK = Path(sys.argv[1]).resolve()
 OLD = WORK / "base"
@@ -33,7 +39,6 @@ def save(name, rows):
 
 def mixed():
     import hashlib
-    import os
     import shutil
     from itertools import permutations
 
@@ -135,6 +140,46 @@ def peers():
     save("memory.csv", mem)
 
 
+def keys():
+    import run
+
+    run.ROOT = WORK / "lab" / "current"
+    for name in run.NAMES:
+        build.build(run.ROOT, name)
+    with (build.HERE / "results/runs.csv").open() as f:
+        expected = {
+            (r["algo"], r["name"], int(r["seed"]), int(r["skew"])): r
+            for r in csv.DictReader(f)
+            if r["target"] == "js"
+        }
+    rows = []
+    for algo in ["cms", "hll"]:
+        for skew in [0, 1]:
+            for trial, seed in enumerate(run.SEEDS, 1):
+                i = (trial + skew) % len(run.NAMES)
+                for name in run.NAMES[i:] + run.NAMES[:i]:
+                    v, raw, r, w, q, peak = run.execute(
+                        name, algo, "js", 1000000, trial, skew
+                    )
+                    assert not raw or v == r
+                    ref = expected[algo, name, seed, skew]
+                    assert run.errors(algo, 1000000, skew, v) == tuple(
+                        float(ref[k]) for k in ("mean", "worst", "extra")
+                    )
+                    rows.append(
+                        {
+                            "algo": algo,
+                            "name": name,
+                            "seed": seed,
+                            "skew": skew,
+                            "write_us": w,
+                            "read_us": q,
+                            "peak_kib": peak,
+                        }
+                    )
+    save("keys.csv", rows)
+
+
 def wire():
     import run
 
@@ -198,7 +243,7 @@ def accuracy():
     run("node", "experiments/peers/parity.mjs", OLD, cwd=ROOT)
     args = ("moon", "run", "cmd/stress", "--target", "js", "--release")
     assert run(*args, cwd=ROOT) == run(*args, cwd=OLD)
-    print("P3.2 stress and weighted snapshot parity passed")
+    print("Stress and weighted snapshot parity passed", BASE)
 
 
 if __name__ == "__main__":
@@ -210,4 +255,5 @@ if __name__ == "__main__":
         "peers": peers,
         "accuracy": accuracy,
         "wire": wire,
+        "keys": keys,
     }[sys.argv[2]]()

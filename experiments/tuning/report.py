@@ -9,8 +9,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from trials import interval
 
+followup = "--followup" in sys.argv
+if followup:
+    HERE = HERE.parent / "followup"
 lines = [
-    "# P3.2.1 配对复测",
+    "# P3.2.2 配对复测" if followup else "# P3.2.1 配对复测",
     "",
     "[方法与限制](README.md) · 速率为百万次/秒，内存单位见行名。倍数按配对样本求中位数。",
     "",
@@ -59,7 +62,36 @@ for file, base, label in [
     ("release", "base", "P3.2 三版本"),
     ("release", "release", "0.1.0 三版本"),
 ]:
+    if followup and file == "mixed":
+        continue
+    if followup and base == "base":
+        label = "P3.2.1 三版本"
     for batch in ["1", "8", "64"]:
         compare(file, f"{label} {batch} 写一查", "ms", 32.768, {"batch": batch}, base)
+
+if followup:
+    with (HERE / "keys.csv").open() as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 48
+    lines.extend(
+        [
+            "",
+            "## 同轮 JS 写入（百万条/秒）",
+            "",
+            "| 项目 | CMS | HLL |",
+            "|---|---:|---:|",
+        ]
+    )
+    for name in ["ours", "frequency", "distinct", "kit"]:
+        fields = []
+        for algo in ["cms", "hll"]:
+            cases = [r for r in rows if r["name"] == name and r["algo"] == algo]
+            assert {(int(r["seed"]), int(r["skew"])) for r in cases} == {
+                (s, k) for s in (17, 43, 97) for k in (0, 1)
+            }
+            fields.append(
+                f"{median(1000000 / float(r['write_us']) for r in cases):.3f}"
+            )
+        lines.append("| " + " | ".join([name, *fields]) + " |")
 
 (HERE / "tables.md").write_text("\n".join(lines) + "\n", encoding="utf8", newline="\n")

@@ -1,5 +1,7 @@
 # 百万级流式统计实验
 
+[P3.2.2 性能与兼容复测](followup/README.md) · [汇总](followup/tables.md)
+
 [P3.2.1 JS 配对复测](tuning/README.md) · [汇总](tuning/tables.md)
 
 [P3.2 同生态对照](peers/README.md) · [数据汇总](peers/tables.md) · [混合读写复测](peers/results/mixed.csv)
