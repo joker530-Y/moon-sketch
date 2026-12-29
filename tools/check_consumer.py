@@ -108,6 +108,40 @@ def run_example(app, expected, target, label):
     print(f"README verified on {target} via {label}", file=sys.stderr, flush=True)
 
 
+API_BASE = "446ff958e45dcdac2b815098cff049831331852e"
+
+
+def declarations(text):
+    # MBTI for these packages contains opaque types, values, functions and
+    # derived error enums. Keep enum variants and derives with their owner.
+    pending = []
+    for line in text.splitlines():
+        if not line or line.startswith("//"):
+            continue
+        if not line.startswith((" ", "}", ")")) and pending and not pending[-1].startswith("#"):
+            yield "\n".join(pending)
+            pending = []
+        pending.append(line)
+    if pending:
+        yield "\n".join(pending)
+
+
+def compare_api(name, before, after):
+    missing = {x for x in declarations(before) if not x.startswith("import {")}
+    missing.difference_update(declarations(after))
+    if missing:
+        raise ValueError(f"{name} removed or changed declarations: {sorted(missing)}")
+
+
+def check_api(installed=None):
+    for package in ["", *sorted(PACKAGES)]:
+        file = Path(package) / "pkg.generated.mbti"
+        old = ((installed / file).read_text(encoding="utf-8") if installed else
+               run(ROOT, "git", "show", f"{API_BASE}:{file.as_posix()}", capture=True))
+        compare_api(file, old, (ROOT / file).read_text(encoding="utf-8"))
+    print(f"Checked 7 public interfaces against {DEP if installed else API_BASE}", file=sys.stderr)
+
+
 def verify_install(folder, home):
     archive = home / "registry/cache" / MODULE / f"{VERSION}.zip"
     if hashlib.sha256(archive.read_bytes()).hexdigest() != SHA256:
@@ -147,6 +181,7 @@ def check(root, args):
         if module_version(installed) != VERSION:
             raise ValueError("Unexpected published version")
         check_runtime(installed, VERSION)
+        check_api(installed)
         published = examples(installed, VERSION)
         archive_app = root / "published"
         write_example(archive_app, published)
@@ -170,7 +205,13 @@ if __name__ == "__main__":
     parser.add_argument("--registry", action="store_true", help="Use moon add after publication")
     parser.add_argument("--target", default="js", choices=["wasm", "wasm-gc", "js", "native"])
     parser.add_argument("--stdin", action="store_true", help="Replay normalized JSONL instead of demo traffic")
+    parser.add_argument("--api-only", action="store_true", help="Compare generated interfaces with the release commit")
     options = parser.parse_args()
+    if options.api_only:
+        if options.registry or options.stdin:
+            parser.error("--api-only runs separately")
+        check_api()
+        sys.exit(0)
     if options.stdin and options.target != "js":
         parser.error("--stdin requires --target js")
     with tempfile.TemporaryDirectory(prefix="moon-sketch-") as tmp:

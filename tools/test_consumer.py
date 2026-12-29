@@ -42,9 +42,11 @@ class ReleaseTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "README.md"
             text = (consumer.ROOT / p.name).read_text(encoding="utf-8")
-            p.write_text(text.replace("moon add " + consumer.DEP, "moon add " + consumer.MODULE + "@9.9.9"), encoding="utf-8")
+            version = consumer.module_version(consumer.ROOT)
+            command = "moon add " + consumer.MODULE + "@"
+            p.write_text(text.replace(command + version, command + "9.9.9"), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "install"):
-                consumer.example(p)
+                consumer.example(p, version)
 
     def test_wrong_runtime(self):
         with self.assertRaisesRegex(ValueError, "runtime"):
@@ -59,7 +61,13 @@ class ReleaseTest(unittest.TestCase):
                     s = s.replace("/chat 3", "/chat 4")
                 (folder / name).write_text(s, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "differ"):
-                consumer.examples(folder, consumer.VERSION)
+                consumer.examples(folder, consumer.module_version(consumer.ROOT))
+
+    def test_api_error_variant_or_derive_changed(self):
+        old = "#derive(Eq)\npub suberror E {\n  Bad(String)\n}"
+        for changed in [old.replace("String", "Int"), old.split("\n", 1)[1]]:
+            with self.assertRaisesRegex(ValueError, "suberror"):
+                consumer.compare_api("fixture", old, changed)
 
     def test_api_change(self):
         old = "pub fn A::read(Self) -> Int32"
