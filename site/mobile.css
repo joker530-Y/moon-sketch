@@ -1,0 +1,128 @@
+@media screen and (max-width: 940px) {
+  body {
+    height: auto;
+    overflow: auto;
+    display: block;
+    font-size: 17px;
+  }
+  main {
+    position: static;
+    width: 100%;
+    height: auto;
+    transform: none !important;
+  }
+  section {
+    width: 100%;
+    height: auto;
+    min-height: 100dvh;
+    padding: 22px 5vw 100px;
+  }
+  header,
+  footer,
+  .label {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  h1 {
+    font-size: clamp(40px, 10vw, 68px);
+    letter-spacing: -1px;
+    margin: 20px 0;
+  }
+  h2 {
+    font-size: 27px;
+    margin: 20px 0 10px;
+  }
+  h3,
+  section:first-child h3 {
+    font-size: 23px !important;
+  }
+  .call,
+  .sub,
+  .mini,
+  .note,
+  small {
+    font-size: 16px;
+  }
+  section:first-child svg {
+    position: static;
+    width: 100%;
+    height: 25vh;
+    margin-top: 24px;
+  }
+  section:first-child p {
+    margin-top: 22px !important;
+  }
+  .tag {
+    font-size: 14px;
+    padding: 4px 8px;
+  }
+  .grid,
+  section:nth-of-type(4) .row {
+    display: grid;
+    grid-template-columns: 1fr !important;
+    gap: 16px;
+    margin-top: 18px;
+  }
+  section:nth-of-type(4) article {
+    width: 100% !important;
+    padding-top: 6px;
+  }
+  strong {
+    font-size: 34px;
+  }
+  .row article strong {
+    font-size: 28px;
+  }
+  .row article p {
+    display: inline-block;
+    margin-left: 12px;
+  }
+  svg {
+    max-width: 100%;
+    height: auto;
+  }
+  table,
+  td strong {
+    font-size: 15px;
+  }
+  td,
+  th {
+    padding: 10px 4px;
+    font-size: 14px;
+  }
+  section:nth-of-type(5) :is(th, td):nth-child(2) {
+    display: none;
+  }
+  button {
+    font-size: 15px;
+    padding: 10px 12px;
+  }
+  aside {
+    padding: 12px 20px;
+  }
+  code {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+    padding: 10px;
+  }
+  footer {
+    position: static;
+    margin-top: 24px;
+    overflow-wrap: anywhere;
+  }
+  nav {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #102e3e;
+    padding: 10px 5vw max(10px, env(safe-area-inset-bottom));
+    gap: 12px;
+  }
+  nav button {
+    flex: 1;
+    min-height: 44px;
+  }
+}

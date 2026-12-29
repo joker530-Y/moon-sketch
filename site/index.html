@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><link rel="icon" href="data:," /><title>moon-sketch · 十二月项目演示</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #101f2c;
+      color: #122e3c;
+      font:
+        22px/1.55 "Microsoft YaHei",
+        sans-serif;
+      display: grid;
+      place-items: center;
+      height: 100vh;
+      overflow: hidden;
+    }
+    main {
+      width: 1280px;
+      height: 720px;
+      position: absolute;
+      transform-origin: center;
+    }
+    section {
+      width: 1280px;
+      height: 720px;
+      position: relative;
+      padding: 60px 76px;
+      background: #f7f6ee;
+      display: none;
+      overflow: hidden;
+    }
+    section.on {
+      display: block;
+    }
+    section.dark {
+      background: #102e3e;
+      color: #fff;
+    }
+    header,
+    footer,
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header,
+    footer,
+    .label {
+      font:
+        600 17px/1.4 Consolas,
+        "Microsoft YaHei";
+      letter-spacing: 1px;
+    }
+    header {
+      color: #09746a;
+    }
+    footer {
+      position: absolute;
+      bottom: 28px;
+      left: 76px;
+      right: 76px;
+      color: #506873;
+      font-size: 16px;
+      border-top: 1px solid #829b9d77;
+      padding-top: 13px;
+    }
+    .dark header,
+    .dark b,
+    .dark .label {
+      color: #78efd2;
+    }
+    .dark footer {
+      color: #c1d8da;
+    }
+    a {
+      color: inherit;
+      text-underline-offset: 4px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font: bold 88px/1.2 Arial;
+      margin: 74px 0 16px;
+      letter-spacing: -3px;
+    }
+    h2 {
+      font-size: 46px;
+      letter-spacing: -1px;
+      margin: 31px 0 12px;
+      line-height: 1.35;
+    }
+    h3 {
+      font-size: 28px;
+      margin: 6px 0 16px;
+    }
+    b,
+    .label {
+      color: #057666;
+    }
+    .mono,
+    code,
+    strong {
+      font-family: Consolas, monospace;
+    }
+    strong {
+      font-size: 52px;
+      line-height: 1.2;
+    }
+    code {
+      font-size: 21px;
+      background: #183f50;
+      color: #bcf8e9;
+      padding: 14px 22px;
+      display: inline-block;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 50px;
+      margin-top: 32px;
+    }
+    small {
+      font-size: 17px;
+    }
+    article {
+      border-top: 3px solid #278577;
+      padding-top: 14px;
+    }
+    button {
+      border: 0;
+      cursor: pointer;
+      background: #087468;
+      color: white;
+      padding: 10px 18px;
+      font: 600 18px "Microsoft YaHei";
+      border-radius: 6px;
+    }
+    button:hover {
+      background: #124956;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    nav {
+      position: absolute;
+      bottom: 19px;
+      right: 76px;
+      display: flex;
+      gap: 8px;
+    }
+    nav button {
+      font: 20px Arial;
+      padding: 6px 18px;
+      background: #456672;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 21px;
+    }
+    td,
+    th {
+      padding: 13px 12px;
+      border-bottom: 1px solid #b8c8c7;
+    }
+    th {
+      font-size: 17px;
+      color: #46656a;
+    }
+    tr.active {
+      background: #c7f1e1;
+    }
+    aside {
+      padding: 24px 28px;
+      background: #123849;
+      color: white;
+    }
+    aside b {
+      color: #88f1d5;
+    }
+    aside .row {
+      margin: 7px 0;
+    }
+    .sub {
+      color: #46636a;
+      font-size: 20px;
+    }
+    .note {
+      margin-top: 25px;
+      font-size: 19px;
+    }
+    .tag {
+      display: inline-block;
+      padding: 5px 13px;
+      border: 1px solid #75a5a4;
+      font-size: 18px;
+      margin-right: 9px;
+    }
+    i {
+      display: block;
+      height: 19px;
+      background: #0c8b78;
+      border-radius: 2px;
+    }
+    .pale {
+      color: #aed4d5;
+    }
+    section:first-child svg {
+      position: absolute;
+      right: 60px;
+      top: 110px;
+      width: 450px;
+    }
+    .call {
+      font-size: 26px;
+      line-height: 1.7;
+    }
+    .bar {
+      background: #dce7e2;
+      width: 410px;
+    }
+    td strong {
+      font-size: 29px;
+      color: #087568;
+    }
+    .mini {
+      font-size: 18px;
+      line-height: 1.7;
+    }
+    @page {
+      size: 1280px 720px;
+      margin: 0;
+    }
+    @media print {
+      body,
+      main {
+        margin: 0;
+        display: block;
+        width: auto;
+        height: auto;
+        position: static;
+        overflow: visible;
+        transform: none !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      section {
+        display: block !important;
+        break-after: page;
+      }
+      section:last-of-type {
+        break-after: auto;
+      }
+      nav,
+      button,
+      .live {
+        display: none !important;
+      }
+    }</style
+  ><link rel="stylesheet" href="./mobile.css" />
+  <body>
+    <main>
+      <section class="dark on">
+        <header>
+          <span>MOONBIT　/　十二月开源黑客松</span><span>新项目　·　2026</span>
+        </header>
+        <svg viewBox="0 0 450 430" id="art" aria-label="抽象数据流插图"></svg>
+        <h1>moon-sketch</h1>
+        <h3 style="font-size: 38px">不存全量日志，怎么估算 P99？</h3>
+        <p class="pale call">用纯 MoonBit 统计访客、热点和尾延迟。</p>
+        <p style="margin-top: 46px">
+          <span class="tag">0.2.0</span><span class="tag">Apache-2.0</span
+          ><span class="tag">四后端</span>
+        </p>
+        <p style="margin-top: 64px" class="mono">
+          joker530-Y　<span class="pale live"
+            ><a href="#gateway">回放网关请求 ↗</a>　
+            <a href="#p90">重算百万条 P90 ↗</a></span
+          >
+        </p>
+      </section>
+
+      <section>
+        <header>01　/　网关窗口<span>PUBLIC PACKAGE　·　0.2.0</span></header>
+        <h2>四次请求，为什么只记一次慢请求？</h2>
+        <p class="sub">
+          慢请求按耗时严格大于 250 ms 计数。访客数和延迟分位数由 MoonBit 计算。
+        </p>
+        <div class="grid" style="grid-template-columns: 1.28fr 1fr; gap: 32px">
+          <div>
+            <table>
+              <thead>
+                <tr>
+                  <th>路由</th>
+                  <th>访客</th>
+                  <th>状态码</th>
+                  <th>耗时 / ms</th>
+                </tr>
+              </thead>
+              <tbody id="events"></tbody>
+            </table>
+            <p style="margin-top: 21px">
+              <button id="reset">清空窗口</button>
+              <button id="step">加入下一条</button>
+              <button id="all">回放全部</button>
+            </p>
+          </div>
+          <aside>
+            <small id="num" aria-live="polite"></small>
+            <div class="row">
+              <span>P99 / ms</span><strong id="p99"></strong>
+            </div>
+            <div class="row"><span>P95 / ms</span><b id="p95"></b></div>
+            <div class="row"><span>访客估计</span><b id="uv"></b></div>
+            <div class="row"><span>5xx　/　慢请求</span><b id="slow"></b></div>
+            <div class="row"><span>热门路由</span><b id="route"></b></div>
+          </aside>
+        </div>
+        <p class="note">
+          完整窗口中，310 ms 计入慢请求，250 ms 不计入。P99 由 250 和 310 ms
+          插值得到。
+        </p>
+      </section>
+
+      <section>
+        <header>02　/　分片合并<span>WASM　·　20,000 EVENTS</span></header>
+        <h2>两个分片，如何估算全局 P99？</h2>
+        <p class="sub">
+          把两份 t-digest 合并后再查询。直接平均两个分片的 P99
+          无法反映全局分布。
+        </p>
+        <div class="grid">
+          <div>
+            <table>
+              <tr>
+                <th>指标</th>
+                <th>精确值</th>
+                <th>摘要估计</th>
+              </tr>
+              <tr>
+                <td>访客数</td>
+                <td>4,500</td>
+                <td>4,379.7</td>
+              </tr>
+              <tr>
+                <td>最热路径次数</td>
+                <td>4,600</td>
+                <td>4,600</td>
+              </tr>
+              <tr class="active">
+                <td>P99 / ms</td>
+                <td>99.88</td>
+                <td><strong>99.99</strong></td>
+              </tr>
+              <tr>
+                <td>P99.9 / ms</td>
+                <td>312.36</td>
+                <td>317.34</td>
+              </tr>
+            </table>
+            <p class="note">
+              数据来自固定输入的双分片 Demo。<br />访客数相对误差为
+              2.67%，分位数也有误差。
+            </p>
+          </div>
+          <article>
+            <span class="label">本次合并后的延迟摘要</span>
+            <p style="margin: 20px 0 14px">
+              <strong>106</strong> 个质心　 <strong>1,844</strong> B 快照
+            </p>
+            <p>
+              HyperLogLog 估算去重人数，Count-Min Sketch
+              估算路径频次，HeavyHitter 保存热点候选。
+            </p>
+            <p class="note">
+              另有 Bloom 和 Cuckoo 两类成员过滤器。Cuckoo
+              支持删除已知插入的项，不提供合并。快照大小不等于运行时内存。
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <header>
+          03　/　算法修正<span>1,000,000 SAMPLES　·　双峰压力样本</span>
+        </header>
+        <h2>P90 为什么落在两个峰之间？</h2>
+        <p class="sub">
+          90.1% 的样本接近 10，其余在 1,000 附近或更远。100
+          个极端值放大了旧版识别间隙的尺度。
+        </p>
+        <div style="margin: 28px 0 17px">
+          <svg width="1128" height="140" viewBox="0 0 1128 140">
+            <path d="M24 100 H1100" stroke="#92a7aa" stroke-width="2" />
+            <rect x="34" y="29" width="12" height="71" fill="#087568" />
+            <rect x="1078" y="67" width="12" height="33" fill="#087568" />
+            <path
+              d="M523 26 V102"
+              stroke="#be5537"
+              stroke-width="4"
+              stroke-dasharray="7 5"
+            />
+            <g font-size="20" font-weight="bold">
+              <text x="58" y="49" fill="#087568">新版 P90 ≈ 10.90</text>
+              <text x="535" y="46" fill="#ae4029">旧版 P90 ≈ 465.27</text>
+              <text x="1072" y="53" text-anchor="end" fill="#087568">
+                第二峰
+              </text>
+            </g>
+            <g font-size="16" fill="#385562">
+              <text x="20" y="126">10</text>
+              <text x="550" y="126" text-anchor="middle">
+                峰间没有样本　·　示意图省略极端值
+              </text>
+              <text x="1100" y="126" text-anchor="end">1,000</text>
+            </g>
+          </svg>
+        </div>
+        <div class="row">
+          <article style="width: 32%">
+            <span class="label">精确值　/　Type 7</span>
+            <p><strong>10.8999991</strong></p>
+          </article>
+          <article style="width: 32%">
+            <span class="label">0.1.0</span>
+            <p><strong id="old" style="color: #b1482c">465.26987</strong></p>
+          </article>
+          <article style="width: 32%">
+            <span class="label">0.2.0</span>
+            <p><strong id="fresh" style="color: #057666">10.89978</strong></p>
+          </article>
+        </div>
+        <p class="note">
+          新版估计局部尺度时排除主导跳变，减少跨空白区插值。这里只展示一组可复现的反例，不代表普遍误差界。
+        </p>
+        <p style="margin-top: 18px">
+          <button id="run">现场重算两版 P90</button>
+          <small id="msg" role="status" class="live"
+            >　浏览器本地运行两个 Mooncakes 发布包，每版写入一百万条。</small
+          >
+        </p>
+      </section>
+
+      <section>
+        <header>
+          04　/　实验设计<span>JS RELEASE　·　324 个独立进程</span>
+        </header>
+        <h2>写完就查时，吞吐量提升最明显</h2>
+        <p class="sub">
+          每轮从百万条 Pareto 摘要开始，追加 32,768 条，按不同频率查询
+          P99。每个进程只测一种频率。
+        </p>
+        <table style="margin-top: 31px">
+          <tr>
+            <th>查询频率</th>
+            <th>相对 0.1.0 的配对吞吐倍数</th>
+            <th>中位数</th>
+            <th>95% 重采样区间</th>
+            <th>胜场</th>
+          </tr>
+          <tr>
+            <td>每写 1 条</td>
+            <td>
+              <div class="bar"><i style="width: 97.15%"></i></div>
+            </td>
+            <td><strong>1.943×</strong></td>
+            <td>1.908–1.991</td>
+            <td>36 / 36</td>
+          </tr>
+          <tr>
+            <td>每写 8 条</td>
+            <td>
+              <div class="bar"><i style="width: 63.95%"></i></div>
+            </td>
+            <td><strong>1.279×</strong></td>
+            <td>1.139–1.315</td>
+            <td>32 / 36</td>
+          </tr>
+          <tr>
+            <td>每写 64 条</td>
+            <td>
+              <div class="bar"><i style="width: 52.75%"></i></div>
+            </td>
+            <td><strong>1.055×</strong></td>
+            <td>1.029–1.148</td>
+            <td>31 / 36</td>
+          </tr>
+        </table>
+        <p class="note">
+          每写 64 条的结果仍受启动顺序影响。横向评测中，本库 JS 的 CMS
+          写入也落后于 Frequency 与 Kit。
+        </p>
+        <p class="note mini">
+          Windows · i7-14650HX · Node 26.13.1。0.2.0 发布前核心提交 6c3c680，与
+          0.1.0、77e88aa 轮换测试。<br />三版本 × 三种频率 × 36
+          轮。仅代表这台机器和该输入，图条满宽为 2×。
+        </p>
+      </section>
+
+      <section class="dark">
+        <header>05　/　交付与复核<span>MOONCAKES　·　0.2.0</span></header>
+        <h2>从公共源安装，验证你自己的数据</h2>
+        <p style="margin: 28px 0">
+          <code>moon add joker530-Y/moon-sketch@0.2.0</code>
+        </p>
+        <div class="grid">
+          <article>
+            <h3>四个后端，各通过 130 项测试</h3>
+            <p>
+              Wasm、Wasm-GC、JS、Native。库只依赖 MoonBit
+              标准库，独立消费项目同时验证包内与仓库示例。
+            </p>
+            <p class="note pale">
+              本机 HTTP 回环实测 200 次请求，20 次 5xx，<br />最热路径 /catalog
+              估计 160 次。
+            </p>
+          </article>
+          <article>
+            <h3>先升级读取方，再切换写入</h3>
+            <p>
+              0.2.0 保留 v3 只读快照，压缩摘要新写入 v4。0.1.0 拒绝
+              v4，回滚需要旧检查点和后续事件。
+            </p>
+            <p class="note pale">
+              回放 1,024 条事件后，旧版快照和 P99
+              与持续运行的旧版一致。演练范围为单分区。
+            </p>
+          </article>
+        </div>
+        <p style="margin-top: 44px" class="mini">
+          <a href="https://github.com/joker530-Y/moon-sketch">GitHub 仓库</a
+          >　　
+          <a href="https://mooncakes.io/docs/joker530-Y/moon-sketch"
+            >Mooncakes</a
+          >　　
+          <a
+            href="https://github.com/joker530-Y/moon-sketch/blob/main/QUARTERLY.md"
+            >验收索引</a
+          >　　
+          <a
+            href="https://github.com/joker530-Y/moon-sketch/blob/main/MIGRATION.md"
+            >回滚指南</a
+          >　　
+          <a
+            href="https://github.com/joker530-Y/moon-sketch/blob/main/REFERENCES.md"
+            >许可与来源</a
+          >　　 <a href="./licenses.txt">许可证声明</a>
+        </p>
+      </section>
+      <nav>
+        <button id="prev" aria-label="上一页">←</button>
+        <button id="next" aria-label="下一页">→</button>
+      </nav>
+    </main>
+    <script type="module" src="./ui.js"></script>
+  </body>
+</html>
