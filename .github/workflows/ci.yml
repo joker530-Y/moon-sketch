@@ -68,4 +68,5 @@ jobs:
       - name: Verify packaged module from isolated consumers
         run: |
           moon package
-          python3 -B tools/check_consumer.py --archive _build/publish/*.zip --target "$TARGET"
+          version=$(awk -F'"' '/^version = / {print $2}' moon.mod)
+          python3 -B tools/check_consumer.py --archive "_build/publish/joker530-Y-moon-sketch-$version.zip" --target "$TARGET"

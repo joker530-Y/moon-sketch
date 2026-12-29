@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -264,7 +265,9 @@ def build(dest, name, alternate=False):
     app.mkdir(parents=True, exist_ok=True)
     library = work / "library"
     if name == "ours":
-        module, version = OUR, "0.1.0"
+        module = OUR
+        manifest = (ROOT / "moon.mod").read_text(encoding="utf-8")
+        version = re.search(r'^version = "([^"]+)"$', manifest, re.M)[1]
         library.mkdir(exist_ok=True)
         shutil.copy(ROOT / "moon.mod", library)
         for pkg in ["hash", "cms", "hll", "tdigest"]:
