@@ -128,6 +128,12 @@ fn CountMinSketch::position(
   h2 : UInt64,
 ) -> Int32 {
   let seed = 0x243f6a8885a308d3UL + row.to_uint64()
+  // A power-of-two table only needs the low word. Preserve the
+  // historical double-hash layout and full modulo for all other cases.
+  if self.version != 1 && (self.width & (self.width - 1)) == 0 && key is Text(s) {
+    let (lo, _) = @hash.hash_string_words(s, seed~)
+    return row * self.width + (lo.reinterpret_as_int() & (self.width - 1))
+  }
   let hash = if self.version == 1 {
     h1 + row.to_uint64() * h2
   } else {

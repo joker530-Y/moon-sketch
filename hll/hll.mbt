@@ -74,7 +74,17 @@ pub fn HyperLogLog::add_bytes(self : HyperLogLog, data : Bytes) -> Unit {
 ///|
 /// Inserts a UTF-8 string into the estimator.
 pub fn HyperLogLog::add_string(self : HyperLogLog, s : String) -> Unit {
-  self.add_hash(@hash.hash_string(s, seed=0x6a09e667f3bcc908UL))
+  let (lo, hi) = @hash.hash_string_words(s, seed=0x6a09e667f3bcc908UL)
+  let idx = (hi >> (32 - self.precision)).reinterpret_as_int()
+  let rest = hi << self.precision
+  let rank = if rest == 0U {
+    33 - self.precision + lo.clz()
+  } else {
+    rest.clz() + 1
+  }
+  if rank > self.registers[idx].to_int() {
+    self.registers[idx] = rank.to_byte()
+  }
 }
 
 ///|

@@ -153,3 +153,17 @@ test "ASCII carry propagation matches canonical bytes across lengths and row see
     }
   }
 }
+
+///|
+test "word order and carries match the canonical UTF-8 hash" {
+  for i in 0..<4096 {
+    let seed = @hash.splitmix64(i.to_uint64())
+    let text = (if i % 7 == 0 { "x月🌍" } else { "user:" }) +
+      seed.to_string()
+    let (lo, hi) = @hash.hash_string_words(text, seed~)
+    assert_eq(
+      (hi.to_uint64() << 32) | lo.to_uint64(),
+      @hash.hash_bytes(@hash.encode_string(text), seed~),
+    )
+  }
+}

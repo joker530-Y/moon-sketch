@@ -54,3 +54,17 @@ test "restored registers can continue ingesting" {
   }
   assert_eq(copy.to_bytes(), h.to_bytes())
 }
+
+///|
+test "string registers equal byte registers at every precision" {
+  for p in 4..<=16 {
+    let a = @hll.HyperLogLog::new(p)
+    let b = @hll.HyperLogLog::new(p)
+    for i in 0..<4096 {
+      let key = (if i % 5 == 0 { "🌙" } else { "id:" }) + i.to_string()
+      a.add_string(key)
+      b.add_bytes(@hash.encode_string(key))
+    }
+    assert_eq(a.to_bytes(), b.to_bytes())
+  }
+}

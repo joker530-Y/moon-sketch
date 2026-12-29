@@ -57,3 +57,17 @@ test "v1 keeps its columns for reads, updates and merges but rejects mixed versi
   assert_eq(fresh.to_bytes(), before)
   assert_eq(before[4], b'\x02')
 }
+
+///|
+test "string and byte columns match across mask and modulo paths" {
+  for width in [1, 31, 32, 2048] {
+    let a = @cms.CountMinSketch::new(width, 10, compact=true)
+    let b = @cms.CountMinSketch::new(width, 10)
+    for i in 0..<500 {
+      let key = (if i % 7 == 0 { "月" } else { "id:" }) + i.to_string()
+      a.add_string(key)
+      b.add_bytes(@hash.encode_string(key))
+    }
+    assert_eq(a.to_bytes(), b.to_bytes())
+  }
+}

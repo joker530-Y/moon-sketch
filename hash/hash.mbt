@@ -86,3 +86,11 @@ pub fn hash_pair_string(s : String) -> (UInt64, UInt64) {
 pub fn encode_string(s : String) -> Bytes {
   @utf8.encode(s)
 }
+
+///|
+/// Low and high 32-bit words of hash_string, in that order.
+#cfg(not(target="js"))
+pub fn hash_string_words(s : String, seed~ : UInt64 = 0UL) -> (UInt32, UInt32) {
+  let full = hash_string(s, seed~)
+  (full.to_uint(), (full >> 32).to_uint())
+}

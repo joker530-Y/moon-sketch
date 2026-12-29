@@ -21,6 +21,14 @@ let row_starts : FixedArray[(UInt32, UInt32)] = FixedArray::makei(8, i => {
 ///|
 #cfg(target="js")
 pub fn hash_string(s : String, seed~ : UInt64 = 0UL) -> UInt64 {
+  let (lo, hi) = hash_string_words(s, seed~)
+  (hi.to_uint64() << 32) | lo.to_uint64()
+}
+
+///|
+/// Low and high 32-bit words of hash_string, in that order.
+#cfg(target="js")
+pub fn hash_string_words(s : String, seed~ : UInt64 = 0UL) -> (UInt32, UInt32) {
   let row = seed - 0x243f6a8885a308d3UL
   let h = if seed == 0x6a09e667f3bcc908UL {
     hll_start
@@ -36,7 +44,8 @@ pub fn hash_string(s : String, seed~ : UInt64 = 0UL) -> UInt64 {
   for i in 0..<s.length() {
     let u = s[i].to_int()
     if u >= 128 {
-      return hash_bytes(@utf8.encode(s), seed~)
+      let full = hash_bytes(@utf8.encode(s), seed~)
+      return (full.to_uint(), (full >> 32).to_uint())
     }
     lo = lo ^ u.reinterpret_as_uint()
     let carry = ((lo >> 16) * 435U + (((lo & 65535U) * 435U) >> 16)) >> 16
@@ -59,10 +68,9 @@ fn product_high(x : UInt32, y : UInt32) -> UInt32 {
 }
 
 ///|
-// Same SplitMix64 permutation as the byte path. Only cross the JS
-// BigInt boundary once, when returning the complete hash.
+// Same SplitMix64 permutation as the byte path, keeping both words.
 #cfg(target="js")
-fn finish(low : UInt32, high : UInt32) -> UInt64 {
+fn finish(low : UInt32, high : UInt32) -> (UInt32, UInt32) {
   let mut lo = low + 0x7f4a7c15U
   let mut hi = high + 0x9e3779b9U + (if lo < low { 1U } else { 0U })
   lo = lo ^ (lo >> 30) ^ (hi << 2)
@@ -75,5 +83,5 @@ fn finish(low : UInt32, high : UInt32) -> UInt64 {
   lo = lo * 0x133111ebU
   lo = lo ^ (lo >> 31) ^ (hi << 1)
   hi = hi ^ (hi >> 31)
-  (hi.to_uint64() << 32) | lo.to_uint64()
+  (lo, hi)
 }

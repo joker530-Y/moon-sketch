@@ -22,6 +22,8 @@ pub fn hash_pair_string(String) -> (UInt64, UInt64)
 
 pub fn hash_string(String, seed? : UInt64) -> UInt64
 
+pub fn hash_string_words(String, seed? : UInt64) -> (UInt32, UInt32)
+
 pub fn hash_u64(UInt64, seed? : UInt64) -> UInt64
 
 pub fn read_f64_le(Bytes, Int32) -> Double raise CodecError
