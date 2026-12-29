@@ -1,0 +1,36 @@
+name: Mooncakes consumers
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  registry:
+    name: Public install (${{ matrix.target }})
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [wasm, wasm-gc, js, native]
+    env:
+      TARGET: ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+        with:
+          persist-credentials: false
+
+      - name: Install MoonBit toolchain
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+
+      - name: Show MoonBit version
+        run: moon version --all
+
+      - name: Install published package and run README (plus HTTP gateway on JS)
+        run: python3 -B tools/check_consumer.py --registry --target "$TARGET"

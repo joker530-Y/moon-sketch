@@ -6,6 +6,9 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   ci:
     name: check, build, test (${{ matrix.target }})
@@ -17,7 +20,9 @@ jobs:
       TARGET: ${{ matrix.target }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+        with:
+          persist-credentials: false
 
       - name: Install MoonBit toolchain
         uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
@@ -56,6 +61,7 @@ jobs:
           node experiments/report.mjs _build/study-smoke _build/study-smoke/report
           python3 experiments/verify.py _build/study-smoke/report/accuracy.csv
           python3 -B experiments/test_verify.py
+          python3 -B tools/test_consumer.py
 
       - name: Verify packaged module from isolated consumers
         run: python3 tools/check_consumer.py --target "$TARGET"
