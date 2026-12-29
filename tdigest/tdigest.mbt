@@ -8,9 +8,25 @@ pub suberror TDigestError {
 
 ///|
 priv struct Centroid {
-  atom : Bool
   mean : Double
-  weight : Double
+  // Valid weights are strictly positive. Keep the atom tag in the sign
+  // internally and encode the separate v2+ flag on the wire as before.
+  signed_mass : Double
+}
+
+///|
+fn centroid(mean : Double, weight : Double, atom : Bool) -> Centroid {
+  { mean, signed_mass: if atom { -weight } else { weight }, }
+}
+
+///|
+fn Centroid::weight(self : Centroid) -> Double {
+  self.signed_mass.abs()
+}
+
+///|
+fn Centroid::atom(self : Centroid) -> Bool {
+  self.signed_mass < 0.0
 }
 
 ///|
@@ -124,11 +140,9 @@ pub fn TDigest::add(
     self.frequencies = false
   }
   self.total = total
-  self.points.push({
-    mean: value,
-    weight,
-    atom: weight >= 2.0 && weight.trunc() == weight,
-  })
+  self.points.push(
+    centroid(value, weight, weight >= 2.0 && weight.trunc() == weight),
+  )
   self.pending += 1
   if self.pending.to_double() >= self.compression * 8.0 {
     self.compress()
@@ -244,13 +258,64 @@ fn TDigest::gap_before(self : TDigest, i : Int32, span : Double) -> Bool {
 }
 
 ///|
+// sort_by can reorder equal means with different weights. Preserve its
+// exact input order for ties, including those in a restored prefix.
+fn TDigest::sort_incremental(self : TDigest) -> Bool {
+  let start = self.points.length() - self.pending
+  if self.pending >= start {
+    return false
+  }
+  for i in 1..<start {
+    if self.points[i - 1].mean == self.points[i].mean {
+      return false
+    }
+  }
+  if self.pending == 1 {
+    let last = self.points.pop().unwrap()
+    let pos = self.mean_start(last.mean)
+    if pos < start && self.points[pos].mean == last.mean {
+      self.points.push(last)
+      return false
+    }
+    self.points.insert(pos, last)
+    return true
+  }
+  let batch = self.points[start:].to_owned()
+  batch.sort_by(fn(a, b) { a.mean.compare(b.mean) })
+  for i in 1..<batch.length() {
+    if batch[i - 1].mean == batch[i].mean {
+      return false
+    }
+  }
+  let merged = Array(capacity=self.points.length())
+  let mut i = 0
+  for c in batch {
+    while i < start && self.points[i].mean < c.mean {
+      merged.push(self.points[i])
+      i += 1
+    }
+    if i < start && self.points[i].mean == c.mean {
+      return false
+    }
+    merged.push(c)
+  }
+  for j in i..<start {
+    merged.push(self.points[j])
+  }
+  self.points = merged
+  true
+}
+
+///|
 /// Sort and greedily merge adjacent observations subject to the K1 scale.
 /// A pre-weighted observation is indivisible even if it exceeds one interval.
 pub fn TDigest::compress(self : TDigest) -> Unit {
   if self.pending == 0 {
     return
   }
-  self.points.sort_by(fn(a, b) { a.mean.compare(b.mean) })
+  if !self.sort_incremental() {
+    self.points.sort_by(fn(a, b) { a.mean.compare(b.mean) })
+  }
   // Even after the histogram spills, fold equal unit samples and
   // known integer atoms before K1 can mix them with adjacent values.
   // A non-atomic multi-sample centroid is not evidence of a tie.
@@ -258,13 +323,13 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
   for i, c in self.points {
     if n > 0 &&
       self.points[n - 1].mean == c.mean &&
-      (c.atom || c.weight == 1.0) &&
-      (self.points[n - 1].atom || self.points[n - 1].weight == 1.0) {
-      self.points[n - 1] = {
-        atom: true,
-        mean: c.mean,
-        weight: self.points[n - 1].weight + c.weight,
-      }
+      (c.atom() || c.weight() == 1.0) &&
+      (self.points[n - 1].atom() || self.points[n - 1].weight() == 1.0) {
+      self.points[n - 1] = centroid(
+        c.mean,
+        self.points[n - 1].weight() + c.weight(),
+        true,
+      )
     } else {
       if n != i {
         self.points[n] = c
@@ -280,7 +345,8 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
     return
   }
   self.frequencies = false
-  let out = []
+  // Leave room for one append without overallocating after a batch.
+  let out = Array(capacity=if self.pending < n { n + 1 } else { 0 })
   let mut current = self.points[0]
   let mut before = 0.0
   let mut end = limit(0.0, self.compression)
@@ -298,25 +364,28 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
     previous_gap = gap
     gap = next_gap
     let next = self.points[i]
-    let weight = current.weight + next.weight
+    let weight = current.weight() + next.weight()
     if (before + weight) / self.total <= end &&
       weight.is_finite() &&
       !protected_edge &&
-      !(current.atom && current.weight >= heavy) &&
-      !(next.atom && next.weight >= heavy) {
-      current = {
-        atom: current.mean == next.mean && current.atom && next.atom,
-        mean: interpolate(current.mean, next.mean, next.weight / weight),
+      !(current.atom() && current.weight() >= heavy) &&
+      !(next.atom() && next.weight() >= heavy) {
+      current = centroid(
+        interpolate(current.mean, next.mean, next.weight() / weight),
         weight,
-      }
+        current.mean == next.mean && current.atom() && next.atom(),
+      )
     } else {
       out.push(current)
-      before += current.weight
+      before += current.weight()
       end = limit(before / self.total, self.compression)
       current = next
     }
   }
   out.push(current)
+  if self.pending >= out.length() {
+    out.shrink_to_fit()
+  }
   self.points = out
   self.span = self.gap_threshold()
   self.pending = 0
@@ -348,14 +417,14 @@ pub fn TDigest::quantile(
     let target = q * (self.total - 1.0)
     let mut before = 0.0
     for i, c in self.points {
-      let last = before + c.weight - 1.0
+      let last = before + c.weight() - 1.0
       if target <= last || i + 1 == self.points.length() {
         return c.mean
       }
       if target < last + 1.0 {
         return interpolate(c.mean, self.points[i + 1].mean, target - last)
       }
-      before += c.weight
+      before += c.weight()
     }
   }
   // Below twice the smallest normal double even the midpoint can
@@ -378,20 +447,24 @@ pub fn TDigest::quantile(
     count = a[start]
     if start > 0 {
       let prev = self.points[start - 1]
-      rank = if prev.atom { count } else { a[start - 1] + prev.weight * 0.5 }
+      rank = if prev.atom() {
+        count
+      } else {
+        a[start - 1] + prev.weight() * 0.5
+      }
       value = prev.mean
     }
   }
   for i in start..<self.points.length() {
     let c = self.points[i]
     let mass = count
-    count += c.weight
+    count += c.weight()
     // The two nearest samples straddle a gap even when one is an atom.
     if target >= count - 1.0 &&
       target <= count &&
       i + 1 < self.points.length() &&
-      c.weight >= 1.0 &&
-      self.points[i + 1].weight >= 1.0 &&
+      c.weight() >= 1.0 &&
+      self.points[i + 1].weight() >= 1.0 &&
       self.gap_before(i + 1, self.span) {
       return interpolate(
         c.mean,
@@ -399,15 +472,15 @@ pub fn TDigest::quantile(
         target - (count - 1.0),
       )
     }
-    let mid = mass + c.weight * 0.5
-    let left = if c.atom { mass } else { mid }
+    let mid = mass + c.weight() * 0.5
+    let left = if c.atom() { mass } else { mid }
     if position <= left {
       if self.gap_before(i, self.span) {
         return if position < mass { value } else { c.mean }
       }
       return interpolate(value, c.mean, (position - rank) / (left - rank))
     }
-    rank = if c.atom { count } else { mid }
+    rank = if c.atom() { count } else { mid }
     if position <= rank {
       return c.mean
     }
@@ -424,23 +497,23 @@ fn TDigest::normalized_quantile(self : TDigest, q : Double) -> Double {
   let target = q * (self.total - 1.0)
   let mut mass = 0.0
   for i, c in self.points {
-    let w = c.weight / self.total
+    let w = c.weight() / self.total
     let mid = mass + w * 0.5
-    let left = if c.atom { mass } else { mid }
+    let left = if c.atom() { mass } else { mid }
     if q <= left {
       if self.gap_before(i, self.span) {
         if self.total > 1.0 &&
-          !c.atom &&
-          !self.points[i - 1].atom &&
-          self.points[i - 1].weight >= 1.0 &&
-          c.weight >= 1.0 {
+          !c.atom() &&
+          !self.points[i - 1].atom() &&
+          self.points[i - 1].weight() >= 1.0 &&
+          c.weight() >= 1.0 {
           return interpolate(value, c.mean, target - (mass * self.total - 1.0))
         }
         return if q < mass { value } else { c.mean }
       }
       return interpolate(value, c.mean, (q - rank) / (left - rank))
     }
-    rank = if c.atom { mass + w } else { mid }
+    rank = if c.atom() { mass + w } else { mid }
     if q <= rank {
       return c.mean
     }
@@ -485,9 +558,9 @@ pub fn TDigest::cdf(self : TDigest, x : Double) -> Double raise TDigestError {
         break
       }
       if x == c.mean {
-        return (below + c.weight * 0.5) / self.total
+        return (below + c.weight() * 0.5) / self.total
       }
-      below += c.weight
+      below += c.weight()
     }
     return below / self.total
   }
@@ -500,17 +573,17 @@ pub fn TDigest::cdf(self : TDigest, x : Double) -> Double raise TDigestError {
     mass = a[start]
     if start > 0 {
       let prev = self.points[start - 1]
-      rank = if prev.atom {
+      rank = if prev.atom() {
         mass
       } else {
-        a[start - 1] + prev.weight / self.total * 0.5
+        a[start - 1] + prev.weight() / self.total * 0.5
       }
       value = prev.mean
     }
   }
   for i in start..<self.points.length() {
     let c = self.points[i]
-    let w = c.weight / self.total
+    let w = c.weight() / self.total
     let mid = mass + w * 0.5
     if x == c.mean {
       let mut tied = w
@@ -518,7 +591,7 @@ pub fn TDigest::cdf(self : TDigest, x : Double) -> Double raise TDigestError {
         if self.points[j].mean != x {
           break
         }
-        tied += self.points[j].weight / self.total
+        tied += self.points[j].weight() / self.total
       }
       return (mass + tied * 0.5).clamp(min=0.0, max=1.0)
     }
@@ -526,13 +599,13 @@ pub fn TDigest::cdf(self : TDigest, x : Double) -> Double raise TDigestError {
       if self.gap_before(i, self.span) {
         return mass.clamp(min=0.0, max=1.0)
       }
-      let left = if c.atom { mass } else { mid }
+      let left = if c.atom() { mass } else { mid }
       return interpolate(rank, left, fraction(x, value, c.mean)).clamp(
         min=0.0,
         max=1.0,
       )
     }
-    rank = if c.atom { mass + w } else { mid }
+    rank = if c.atom() { mass + w } else { mid }
     value = c.mean
     mass += w
   }

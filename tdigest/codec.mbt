@@ -18,12 +18,12 @@ pub fn TDigest::to_bytes(self : TDigest) -> Bytes {
   @hash.write_u32_le(buf, self.points.length().reinterpret_as_uint())
   for c in self.points {
     @hash.write_f64_le(buf, c.mean)
-    @hash.write_f64_le(buf, c.weight)
+    @hash.write_f64_le(buf, c.weight())
   }
   if tagged {
     buf.write_byte(if self.frequencies { 1 } else { 0 })
     for c in self.points {
-      buf.write_byte(if c.atom { 1 } else { 0 })
+      buf.write_byte(if c.atom() { 1 } else { 0 })
     }
   }
   buf.to_bytes()
@@ -103,7 +103,7 @@ pub fn TDigest::from_bytes(
       (frequencies && atom != (weight >= 2.0)) {
       raise SerializationError("invalid point mass flag")
     }
-    points.push({ mean, weight, atom, })
+    points.push(centroid(mean, weight, atom))
     previous = mean
     sum += weight
   }

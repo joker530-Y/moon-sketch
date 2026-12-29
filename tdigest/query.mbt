@@ -39,7 +39,7 @@ fn TDigest::prefix(self : TDigest, normalized : Bool) -> FixedArray[Double]? {
   let a = FixedArray::make(n + 1, 0.0)
   for i, c in self.points {
     a[i + 1] = a[i] +
-      (if normalized { c.weight / self.total } else { c.weight })
+      (if normalized { c.weight() / self.total } else { c.weight() })
   }
   if normalized {
     self.masses = Some(a)
