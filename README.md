@@ -56,7 +56,7 @@ cd moon-sketch
 # 静态检查（零警告）
 moon check --deny-warn
 
-# 运行全部单元测试（124 passed, 0 failed）
+# 运行全部单元测试（126 passed, 0 failed）
 moon test
 
 # 运行端到端流式分析 Demo
@@ -284,6 +284,8 @@ Events processed: 20000 (2 shards)
 - **统计口径**。载荷仅计键、数组元素、位图、指纹、寄存器、计数器或合并后的质心，不含容器开销、空闲容量和排序工作区。快照大小取 `to_bytes().length()`，含格式头。表中未测量进程峰值内存或吞吐量。
 
 ## 百万级独立实验
+
+[开发版 P3.2.1 配对复测](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/tuning/README.md) 相对 P3.2，JS 百万条 ASCII 键流的 CMS 和 HLL 写入吞吐量分别为 1.507× 和 1.481×。万条输入的分位数摘要留存中位数从 9677 B 降至 8715 B。Windows JS 一写一查改善，但每 8 次写入查询一次仍慢于 0.1.0。以下为历史实验。
 
 [P3.2 同生态对照](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/peers/README.md) 在 Native 和 JS 上比较四个项目。百万个不同字符串、4096 个寄存器时，开发版 HLL 的绝对相对误差中位数为 0.5171%。相同表尺寸下四个 CMS 的平均计数误差相近，开发版 Native 写入更快，JS 写入低于 Kit 和 Frequency。报告列出配置、实际内存、快照迁移和未覆盖的负载。
 

@@ -153,6 +153,8 @@ Upgrade readers before writers. The JSON envelope preserves the binary version. 
 
 ## Read the benchmark
 
+[Development measurements vs P3.2](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/tuning/README.md) show 1.507× CMS and 1.481× HLL paired JS write throughput on ASCII keys. Retained heap per digest fell about 10% at 10,000 observations. Querying after each write improved, but querying every eighth write was slower than 0.1.0 on Windows JS.
+
 [Four MoonBit projects compared](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/peers/README.md) covers CMS, HLL and quantiles on Native and JS. With equal CMS dimensions the four implementations showed similar mean count errors. This development build had the highest Native CMS write throughput, while Kit and Frequency wrote faster on JS. See the report for workload limits, memory measurements and snapshot compatibility.
 
 [Development build versus Mooncakes 0.1.0](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/robust/results.md) covers tiny weights, contaminated bimodal streams, dominant ties, Bloom false positives and throughput. These fixes are not in the published package.
