@@ -14,7 +14,7 @@ pages.forEach((p, i) =>
   p.insertAdjacentHTML(
     "beforeend",
     "<footer><span>moon-sketch　 /　0" +
-      (i + 1) +
+      i +
       '　　<a href="https://github.com/joker530-Y/moon-sketch/blob/main/' +
       refs[i] +
       '">' +

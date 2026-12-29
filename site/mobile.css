@@ -102,6 +102,7 @@
       text-wrap: balance;
     }
   }
+  #msg { display: block; margin-top: 10px; }
   .tag {
     font-size: 14px;
     padding: 4px 8px;
