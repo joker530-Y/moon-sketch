@@ -86,6 +86,11 @@ pub fn TDigest::from_bytes(
   }
   let points = []
   let mut previous = low
+  // Keep the ordinary and subnormal paths unchanged. Near Double.MAX,
+  // a different summation order can round a finite total to infinity.
+  // Halving both sides leaves headroom without changing the wire values.
+  let scale = if total > 8.988465674311578e307 { 0.5 } else { 1.0 }
+  let expected = total * scale
   let mut sum = 0.0
   for i in 0..<n {
     let mean = read_double(data, start + i * 16)
@@ -105,10 +110,10 @@ pub fn TDigest::from_bytes(
     }
     points.push(centroid(mean, weight, atom))
     previous = mean
-    sum += weight
+    sum += weight * scale
   }
   // Insertion and compression sum the weights in different orders.
-  if !sum.is_finite() || (sum - total).abs() > total * 1.0e-9 {
+  if !sum.is_finite() || (sum - expected).abs() > expected * 1.0e-9 {
     raise SerializationError("inconsistent total weight")
   }
   if frequencies &&
