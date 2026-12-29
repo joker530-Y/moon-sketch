@@ -191,15 +191,15 @@ fn limit(left : Double, delta : Double) -> Double {
   } else {
     (@math.sin(angle) + 1.0) / 2.0
   }
+  k1
+}
+
+///|
+fn tail_limit(left : Double, delta : Double) -> Double {
   // Also bound the fraction of remaining tail mass in one centroid.
   // The floor keeps the number of intervals finite at both endpoints.
   let tail = if left < 0.5 { left } else { 1.0 - left }
-  let cap = left + (tail + 1.0 / (delta * delta)) * 20.0 / delta
-  if cap < k1 {
-    cap
-  } else {
-    k1
-  }
+  left + (tail + 1.0 / (delta * delta)) * 20.0 / delta
 }
 
 ///|
@@ -262,7 +262,7 @@ fn TDigest::gap_before(self : TDigest, i : Int32, span : Double) -> Bool {
 // exact input order for ties, including those in a restored prefix.
 fn TDigest::sort_incremental(self : TDigest) -> Bool {
   let start = self.points.length() - self.pending
-  if self.pending >= start {
+  if self.pending > start / 2 {
     return false
   }
   for i in 1..<start {
@@ -313,32 +313,34 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
   if self.pending == 0 {
     return
   }
+  // An incremental merge succeeds only when all means are distinct.
+  let mut n = self.points.length()
   if !self.sort_incremental() {
     self.points.sort_by(fn(a, b) { a.mean.compare(b.mean) })
-  }
-  // Even after the histogram spills, fold equal unit samples and
-  // known integer atoms before K1 can mix them with adjacent values.
-  // A non-atomic multi-sample centroid is not evidence of a tie.
-  let mut n = 0
-  for i, c in self.points {
-    if n > 0 &&
-      self.points[n - 1].mean == c.mean &&
-      (c.atom() || c.weight() == 1.0) &&
-      (self.points[n - 1].atom() || self.points[n - 1].weight() == 1.0) {
-      self.points[n - 1] = centroid(
-        c.mean,
-        self.points[n - 1].weight() + c.weight(),
-        true,
-      )
-    } else {
-      if n != i {
-        self.points[n] = c
+    // Even after the histogram spills, fold equal unit samples and
+    // known integer atoms before K1 can mix them with adjacent values.
+    // A non-atomic multi-sample centroid is not evidence of a tie.
+    n = 0
+    for i, c in self.points {
+      if n > 0 &&
+        self.points[n - 1].mean == c.mean &&
+        (c.atom() || c.weight() == 1.0) &&
+        (self.points[n - 1].atom() || self.points[n - 1].weight() == 1.0) {
+        self.points[n - 1] = centroid(
+          c.mean,
+          self.points[n - 1].weight() + c.weight(),
+          true,
+        )
+      } else {
+        if n != i {
+          self.points[n] = c
+        }
+        n += 1
       }
-      n += 1
     }
-  }
-  if n < self.points.length() {
-    self.points = self.points[:n].to_owned()
+    if n < self.points.length() {
+      self.points = self.points[:n].to_owned()
+    }
   }
   if self.frequencies && n.to_double() <= self.compression {
     self.pending = 0
@@ -349,7 +351,8 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
   let out = Array(capacity=if self.pending < n { n + 1 } else { 0 })
   let mut current = self.points[0]
   let mut before = 0.0
-  let mut end = limit(0.0, self.compression)
+  let mut end = tail_limit(0.0, self.compression)
+  let mut checked = false
   // Retain the observations immediately on either side as anchors.
   // Sliding the window evaluates each candidate gap just once.
   let threshold = self.gap_threshold()
@@ -365,7 +368,17 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
     gap = next_gap
     let next = self.points[i]
     let weight = current.weight() + next.weight()
-    if (before + weight) / self.total <= end &&
+    let right = (before + weight) / self.total
+    // A failed tail cap makes evaluation of asin and sin unnecessary.
+    // Reuse the exact minimum for all later candidates in this interval.
+    if !checked && right <= end {
+      let k1 = limit(before / self.total, self.compression)
+      if k1 < end {
+        end = k1
+      }
+      checked = true
+    }
+    if right <= end &&
       weight.is_finite() &&
       !protected_edge &&
       !(current.atom() && current.weight() >= heavy) &&
@@ -378,7 +391,8 @@ pub fn TDigest::compress(self : TDigest) -> Unit {
     } else {
       out.push(current)
       before += current.weight()
-      end = limit(before / self.total, self.compression)
+      end = tail_limit(before / self.total, self.compression)
+      checked = false
       current = next
     }
   }
