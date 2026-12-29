@@ -1,5 +1,7 @@
 # moon-sketch
 
+`moon-sketch` 是一个零外部依赖、四后端（Native / Wasm / Wasm-GC / JS）通用的纯 MoonBit 概率数据结构库，提供成员判定、基数、频次和尾延迟估计，统一二进制与 JSON 快照接口。
+
 **[在线体验 moon-sketch](https://joker530-y.github.io/moon-sketch/)**　·　[逐条回放网关请求](https://joker530-y.github.io/moon-sketch/#gateway)　·　[实算两版百万条 P90](https://joker530-y.github.io/moon-sketch/#p90)
 
 无需安装，直接在浏览器中运行。用左右方向键或页面底部按钮翻页。
@@ -10,12 +12,13 @@
 
 [![CI](https://github.com/joker530-Y/moon-sketch/actions/workflows/ci.yml/badge.svg)](https://github.com/joker530-Y/moon-sketch/actions/workflows/ci.yml)
 
-**纯 MoonBit 概率数据结构与流式统计算法库**  
-*Pure MoonBit Probabilistic Data Structures & Streaming Analytics Library*
+| 0.2.0 能解决什么问题 | 可复核的结果 |
+|---|---|
+| [双峰分布的 P90](https://joker530-y.github.io/moon-sketch/#p90) | 百万条压力样本，精确值 10.8999991，估计从 0.1.0 的 465.26987 降至 10.89978 |
+| [写完就查 P99](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/isolated/README.md) | Windows JS 隔离实验相对 0.1.0 的配对吞吐量中位数为 1.943× |
+| [真实行程回放](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/taxi/README.md) | 两分片处理 2,932,959 条纽约出租车行程，P99 比精确值低 2.67 秒，路线数高估 1.20% |
 
-`moon-sketch` 是一个零外部依赖、四后端（Native / Wasm / Wasm-GC / JS）通用的纯 MoonBit 概率数据结构库，提供成员判定、基数、频次和尾延迟估计，统一二进制与 JSON 快照接口。
-
----
+以上结果限于各自负载。[四库选型对照](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/peers/selection.md) · [五种结构的快照迁移](https://github.com/joker530-Y/moon-sketch/blob/main/MIGRATION.md)
 
 ## 安装
 
@@ -295,27 +298,9 @@ Events processed: 20000 (2 shards)
 
 ## 百万级独立实验
 
-[P3.4.1 隔离进程复测](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/isolated/README.md) 在 Windows JS 上用 324 个进程分开测量三种查询频率。相对 0.1.0，每 1、8、64 条写入查询一次 P99 的配对中位倍数为 1.943、1.279、1.055。最后一组仍受启动次序影响。下面的历史共享进程结果使用不同测量方法。
+[P3.4.1 隔离进程复测](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/isolated/README.md) 在 Windows JS 上用 324 个进程分开测量三种查询频率。相对 0.1.0，每 1、8、64 条写入查询一次 P99 的配对中位倍数为 1.943、1.279、1.055。最后一组仍受启动次序影响。历史共享进程结果使用不同测量方法。
 
-[开发版 P3.2.2 配对复测](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/followup/README.md) 相对 P3.2.1，JS 每 8 条写入查一次 P99 的吞吐量提高约 20%，每 64 条查询提高约 10%。新增的 `@hash.hash_string_words` 按低位、高位返回两个 UInt32，哈希值与已有协议一致。以下记录各自使用当时的实现。
-
-[开发版 P3.2.1 配对复测](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/tuning/README.md) 相对 P3.2，JS 百万条 ASCII 键流的 CMS 和 HLL 写入吞吐量分别为 1.507× 和 1.481×。万条输入的分位数摘要留存中位数从 9677 B 降至 8715 B。Windows JS 一写一查改善，但每 8 次写入查询一次仍慢于 0.1.0。以下为历史实验。
-
-[P3.2 同生态对照](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/peers/README.md) 在 Native 和 JS 上比较四个项目。百万个不同字符串、4096 个寄存器时，开发版 HLL 的绝对相对误差中位数为 0.5171%。相同表尺寸下四个 CMS 的平均计数误差相近，开发版 Native 写入更快，JS 写入低于 Kit 和 Frequency。报告列出配置、实际内存、快照迁移和未覆盖的负载。
-
-[开发版与 Mooncakes 0.1.0 的实测对照](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/robust/results.md) 覆盖极小权重、连续双峰、重复值和小容量 Bloom。开发版在 36 组双峰输入中的最大 P90 绝对误差为 0.000216 以内。下列历史实验使用各自标注的基线。
-
-[复现命令](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/README.md) · [P2.2.2 与 P2.2.1 对照](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/review/comparison.md) · [十轮配对性能](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/review/trials.md) · [三档结果](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/review/results.md) · [此前版本对照](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/optimized/comparison.md)
-
-在百万条连续双峰数据中，仅把最高值换成 1,000,000，P90 估计从旧版的 386.410 降至 10.89978，精确值为 10.90000。低峰恰占 90% 时，四种输入顺序下，整数加权组的最大绝对误差从 891 降至 0.00000666。算法使用去掉少数两端质心后的跨度识别间隙，多个极端离群值或相互重叠的峰仍可能影响结果。
-
-独立 Python 脚本复核 45 组数据的 675 条分位数与 CDF 误差，以及 54 条 CMS 和 Top-K 记录。百万级 Pareto 的 P99.9 最大相对误差从 1.68% 降至 0.65%。这些观测仅适用于本次测试条件。
-
-### t-digest 重复查询
-
-[查询性能对照](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/queries/results.md) · [配对记录](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/queries/paired.csv) · [精度复核](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/queries/accuracy.csv)
-
-以 P2.2.2 为基线，百万级 Pareto 流的 JS Release 十轮配对复测中，分位数查询吞吐量中位数从每秒 361 万次升至 1000 万次，CDF 从 479 万次升至 838 万次。逐轮配对倍数的中位数分别为 2.61× 和 1.73×。百万级一写一查约为 1.00×，十万级约为 0.96×。收益主要来自对同一摘要的重复查询。
+[历史试验与技术演进](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/history.md) · [独立验证方法](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/README.md)
 
 至少有 16 个质心的压缩摘要在第二次同类查询时建立前缀和索引。分位数索引用于新版插值，CDF 索引也适用于旧版压缩摘要。精确频次摘要不建索引。成功写入、合并非空摘要或清空时丢弃索引。索引不进入快照，`memory_bytes()` 仍只统计质心，另用 `query_index_bytes()` 读取索引逻辑载荷。百万级样本单索引 920 B，两个合计 1840 B。
 
@@ -328,20 +313,6 @@ Events processed: 20000 (2 shards)
 ## 跨后端验证
 
 [CI](https://github.com/joker530-Y/moon-sketch/blob/main/.github/workflows/ci.yml) 在 Ubuntu 上分别对 Wasm、Wasm-GC、JS、Native 执行零警告检查、构建、测试、Demo 和基准。Wasm 任务还检查格式和生成的接口文件。Native 需要兼容的系统 C 编译器。本地 Windows MinGW 环境若在 MoonBit 运行时编译阶段失败，可先用 Wasm 运行示例。
-
-## 开发路线图
-
-- [x] **阶段 1**：搭建 MoonBit 工程骨架、公共哈希与编解码模块，完成 `BloomFilter` 与 `CuckooFilter` 及测试
-- [x] **阶段 2**：完成 `HyperLogLog` 与 `CountMinSketch`（含保守更新、`HeavyHitter` 与 `merge`）及数学误差界测试
-- [x] **阶段 3**：完成 `TDigest` 流式分位数模块及序列化 / 合并联调
-- [x] **阶段 4**：补充精度与载荷基准、四后端 CI 和双分片延迟演示
-- [x] **阶段 5**：补齐五种 JSON 快照、中英文使用说明与 API 速查
-- [x] **阶段 6**：百万级多分布实验、独立分位数复核、吞吐量与进程内存测量
-- [x] **阶段 7**：候选包独立消费验证、HTTP 网关集成和日志回放
-- [x] **阶段 8**：发布 Mooncakes 0.1.0，验证公共源安装、四后端消费示例与 HTTP 网关
-- [x] **阶段 9**：发布 0.2.0，复核历史快照、接口兼容性、归档内容和四后端消费，演练旧版回滚
-
----
 
 ## 开源协议
 
