@@ -8,6 +8,7 @@
 
 ```bash
 python3 tools/check_consumer.py
+python3 tools/check_consumer.py --registry --target js
 python3 tools/check_consumer.py --stdin < examples/gateway/sample.jsonl
 ```
 
@@ -16,6 +17,8 @@ PowerShell 回放示例文件：
 ```powershell
 Get-Content examples/gateway/sample.jsonl | python tools/check_consumer.py --stdin
 ```
+
+加上 `--registry` 会从公共源安装固定版本，校验归档和安装文件后运行相同测试。也可与 `--stdin` 组合。
 
 默认模式从本地 ZIP 构建消费项目，在 127.0.0.1 的临时端口启动服务，发起 200 次真实 HTTP 请求，然后关闭服务。请求内容与响应状态由示例生成，延迟取自服务端收到请求至响应 finish 事件的实测时间，不包含客户端完整往返时间。预期 20 次 5xx、约 40 名访客，/catalog 约 160 次。测试也覆盖空窗口、无效输入及恰好 250 毫秒的边界。
 

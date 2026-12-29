@@ -1,0 +1,16 @@
+# 变更记录
+
+## 开发中
+
+[自 0.1.0 以来的提交](https://github.com/joker530-Y/moon-sketch/compare/446ff95...main)
+
+- t-digest 修正极小权重下溢、双峰远端跳变、离散高频值和降序流问题。压缩摘要新写入 MTDG v4。0.1.0 无法读取 v4，先升级所有读取方。历史 v1/v2 的插值选择和 v3 兼容方式见 [README](README.md#更新语义与快照兼容性)。
+- JS 优化 ASCII 哈希、CMS 和 HLL 写入。t-digest 改进增量排序、质心存储与混合读写。参见[配对实测与限制](experiments/followup/README.md)。
+- 增加[同生态比较](experiments/peers/README.md)、[贡献指南](CONTRIBUTING.md)、[许可来源](REFERENCES.md)和独立的公共源消费工作流。开发版暂沿用相同版本字段，复现实验时请记录 Git 提交。
+
+## 0.1.0 · 2026-12-28 UTC
+
+[Mooncakes](https://mooncakes.io/docs/joker530-Y/moon-sketch) · [发布源码](https://github.com/joker530-Y/moon-sketch/tree/446ff958e45dcdac2b815098cff049831331852e) · [发布记录](RELEASE.md)
+
+- 首次发布 Bloom、Cuckoo、HyperLogLog、Count-Min Sketch、t-digest 与公共哈希包，提供二进制和 JSON 快照。压缩 t-digest 使用 MTDG v3。
+- 仓库提供四后端示例、基准和独立 HTTP 网关。
