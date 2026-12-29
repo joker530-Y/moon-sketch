@@ -34,3 +34,7 @@ jobs:
 
       - name: Install published package and run README (plus HTTP gateway on JS)
         run: python3 -B tools/check_consumer.py --registry --target "$TARGET"
+
+      - name: Rehearse v3 cutover and rollback against Mooncakes 0.1.0
+        if: matrix.target == 'js'
+        run: python3 -B tools/check_migration.py
