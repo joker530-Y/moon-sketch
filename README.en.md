@@ -2,21 +2,23 @@
 
 [Review evidence](https://github.com/joker530-Y/moon-sketch/blob/main/QUARTERLY.md) · [Contributing](https://github.com/joker530-Y/moon-sketch/blob/main/CONTRIBUTING.md) · [Changes](https://github.com/joker530-Y/moon-sketch/blob/main/CHANGELOG.md) · [Sources and licensing](https://github.com/joker530-Y/moon-sketch/blob/main/REFERENCES.md) · [Registry checks](https://github.com/joker530-Y/moon-sketch/blob/main/.github/workflows/registry.yml)
 
-[Mooncakes 0.1.0](https://mooncakes.io/docs/joker530-Y/moon-sketch) · [中文](./README.md) · [CI](https://github.com/joker530-Y/moon-sketch/actions/workflows/ci.yml) · [Apache-2.0](./LICENSE)
+[Mooncakes 0.2.0](https://mooncakes.io/docs/joker530-Y/moon-sketch) · [中文](./README.md) · [CI](https://github.com/joker530-Y/moon-sketch/actions/workflows/ci.yml) · [Apache-2.0](./LICENSE)
 
 A pure MoonBit library for approximate membership, distinct counts, frequency estimation and latency quantiles. It uses only the MoonBit standard library. CI covers Wasm, Wasm-GC, JavaScript and Native on Ubuntu.
 
 ## Install
 
-The command below pins the Mooncakes dependency. Development optimizations are unreleased. Upgrade all readers before writing compressed t-digest snapshots from main. Version 0.1.0 cannot read v4. For mixed readers and writers, keep an immutable old checkpoint and ordered events. [Cutover and rollback](https://github.com/joker530-Y/moon-sketch/blob/main/MIGRATION.md).
+This README targets **0.2.0**. Check availability with `moon view joker530-Y/moon-sketch@0.2.0` first. If unavailable, use the source workspace below or change the install and dependency pins to the published 0.1.0.
+
+Upgrade all readers before writing compressed snapshots with 0.2.0. Version 0.1.0 cannot read v4. For mixed readers and writers, keep an immutable old checkpoint and ordered events. [Cutover and rollback](https://github.com/joker530-Y/moon-sketch/blob/main/MIGRATION.md).
 
 Run this in an existing MoonBit module. Keep the uppercase `Y` in the publisher name.
 
 ```bash
-moon add joker530-Y/moon-sketch@0.1.0
+moon add joker530-Y/moon-sketch@0.2.0
 ```
 
-Import the packages you need in `moon.pkg`, for example `"joker530-Y/moon-sketch/tdigest"`. The version belongs in `moon.mod` only. The registry consumer has been verified on Wasm, Wasm-GC, JS and Native.
+Import the packages you need in `moon.pkg`, for example `"joker530-Y/moon-sketch/tdigest"`. The version belongs in `moon.mod` only. The registry check pins a published version independently of the candidate. Check the version printed by the script.
 
 ## Run from source
 
@@ -55,7 +57,7 @@ Create an `app/` directory next to the cloned `moon-sketch/` directory. Put thes
 ```moonbit
 name = "example/analytics"
 import {
-  "joker530-Y/moon-sketch@0.1.0",
+  "joker530-Y/moon-sketch@0.2.0",
 }
 ```
 
@@ -152,20 +154,20 @@ Upgrade readers before writers. The JSON envelope preserves the binary version. 
 - New CMS instances use MCMS v2 with a distinct deterministic seed per row. The sizing formulas do not prove independence. Restored v1 instances keep double hashing for reads, updates, merges and writes. Mixed versions cannot merge. Replay source events to migrate.
 - Standard and conservative adds saturate each counter and the total at the UInt64 maximum. For atomic rejection use `add_checked_bytes` or `add_checked_string`, optionally with `conservative=true`. Checked updates and merges raise `InvalidParameter` before writing on overflow. HeavyHitter ignores zero weights, keeps incumbents on ties and returns a detached copy from `sketch()`. Use `clear()` on the tracker to reset it.
 - Integer weights represent repetitions. Before lossy compression, up to compression distinct values use type 7 quantiles and mid-rank CDFs. Fractional weights or compressed inputs use centroid interpolation. Adds and merges reject overflow or a positive operand lost entirely to rounding before any mutation.
-- MTDG v1/v2 cannot identify the originating interpolation policy. Compressed legacy summaries default to P2.2 mid-ranks. For known P2.2.1 snapshots pass `p221_gaps=true` to `from_bytes` or `from_json` on every read. Read-only round trips preserve the original bytes. Adding, merging nonempty input or clearing switches to the new policy. Exact histograms still use v2. Development builds write compressed summaries as v4 with the v2 flag layout. Restored v3 summaries retain the 0.1.0 gap policy with a numerical fix for tiny weights. **Upgrade every reader first. Version 0.1.0 cannot read v4. For mixed readers and writers, keep an immutable old checkpoint and ordered events. [Cutover and rollback](https://github.com/joker530-Y/moon-sketch/blob/main/MIGRATION.md).** Old centroids cannot recover discarded observations.
+- MTDG v1/v2 cannot identify the originating interpolation policy. Compressed legacy summaries default to P2.2 mid-ranks. For known P2.2.1 snapshots pass `p221_gaps=true` to `from_bytes` or `from_json` on every read. Read-only round trips preserve the original bytes. Adding, merging nonempty input or clearing switches to the new policy. Exact histograms still use v2. Version 0.2.0 writes compressed summaries as v4 with the v2 flag layout. Restored v3 summaries retain the 0.1.0 gap policy with a numerical fix for tiny weights. **Upgrade every reader first. Version 0.1.0 cannot read v4.** Old centroids cannot recover discarded observations.
 - The logical centroid size includes two doubles and a one-byte point flag. Plain v1 snapshots omit that flag and can be smaller than the logical payload.
 
 ## Read the benchmark
 
 [Isolated JS trials](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/isolated/README.md) used 324 fresh Node processes on Windows. Paired median throughput relative to 0.1.0 was 1.943×, 1.279× and 1.055× for P99 after every 1, 8 and 64 writes. The last result remains sensitive to launch order.
 
-[Development follow-up vs P3.2.1](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/followup/README.md) measures JS mixed workloads, CMS and HLL. The development API `@hash.hash_string_words` returns the low and high UInt32 words of the existing string hash, in that order.
+[Development follow-up vs P3.2.1](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/followup/README.md) measures JS mixed workloads, CMS and HLL. The 0.2.0 API `@hash.hash_string_words` returns the low and high UInt32 words of the existing string hash, in that order.
 
 [Development measurements vs P3.2](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/tuning/README.md) show 1.507× CMS and 1.481× HLL paired JS write throughput on ASCII keys. Retained heap per digest fell about 10% at 10,000 observations. Querying after each write improved, but querying every eighth write was slower than 0.1.0 on Windows JS.
 
 [Four MoonBit projects compared](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/peers/README.md) covers CMS, HLL and quantiles on Native and JS. With equal CMS dimensions the four implementations showed similar mean count errors. This development build had the highest Native CMS write throughput, while Kit and Frequency wrote faster on JS. See the report for workload limits, memory measurements and snapshot compatibility.
 
-[Development build versus Mooncakes 0.1.0](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/robust/results.md) covers tiny weights, contaminated bimodal streams, dominant ties, Bloom false positives and throughput. These fixes are not in the published package.
+[Development build versus Mooncakes 0.1.0](https://github.com/joker530-Y/moon-sketch/blob/main/experiments/robust/results.md) covers tiny weights, contaminated bimodal streams, dominant ties, Bloom false positives and throughput. These fixes are absent from 0.1.0.
 
 The [benchmark](https://github.com/joker530-Y/moon-sketch/blob/main/cmd/bench/main.mbt) compares filters and HLL with a set of 10,000 UInt64 keys, CMS with a dense frequency array, and four merged t-digests with 100,000 sorted Pareto samples. The two filters report false positives over 100,000 absent keys. Other rows report absolute relative error. Byte counts exclude allocator overhead, spare capacity and temporary buffers.
 
