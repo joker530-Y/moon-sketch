@@ -8,17 +8,17 @@ A pure MoonBit library for approximate membership, distinct counts, frequency es
 
 ## Install
 
-This README targets **0.2.0**. Check availability with `moon view joker530-Y/moon-sketch@0.2.0` first. If unavailable, use the source workspace below or change the install and dependency pins to the published 0.1.0.
+**Version 0.2.0 is available on Mooncakes.** Install it directly in an existing module. See the [release record and checksum](https://github.com/joker530-Y/moon-sketch/blob/main/RELEASE.md).
 
 Upgrade all readers before writing compressed snapshots with 0.2.0. Version 0.1.0 cannot read v4. For mixed readers and writers, keep an immutable old checkpoint and ordered events. [Cutover and rollback](https://github.com/joker530-Y/moon-sketch/blob/main/MIGRATION.md).
 
-Run this in an existing MoonBit module. Keep the uppercase `Y` in the publisher name.
+Keep the uppercase `Y` in the publisher name.
 
 ```bash
 moon add joker530-Y/moon-sketch@0.2.0
 ```
 
-Import the packages you need in `moon.pkg`, for example `"joker530-Y/moon-sketch/tdigest"`. The version belongs in `moon.mod` only. The registry check pins a published version independently of the candidate. Check the version printed by the script.
+Import the packages you need in `moon.pkg`, for example `"joker530-Y/moon-sketch/tdigest"`. The version belongs in `moon.mod` only. The registry check pins the version and SHA-256. The published 0.2.0 archive passed consumer checks on all four backends, including the JS gateway and JSONL replay.
 
 ## Run from source
 

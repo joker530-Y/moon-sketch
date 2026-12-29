@@ -15,7 +15,7 @@
 
 ## 安装
 
-本页对应 **0.2.0**。先用 `moon view joker530-Y/moon-sketch@0.2.0` 确认公共源已有此版本。若尚未上架，请按[本地源码接入](#从本地源码接入)使用候选版本，或将安装命令和消费方依赖中的版本改为已发布的 0.1.0。
+**0.2.0 已发布到 Mooncakes。** 可直接安装，无需克隆仓库。若要修改库或复现实验，请参阅[本地源码接入](#从本地源码接入)。[发布记录与归档校验](https://github.com/joker530-Y/moon-sketch/blob/main/RELEASE.md)
 
 **升级提示**　0.2.0 新写入的压缩 t-digest 快照为 v4，0.1.0 无法读取。请先升级所有读取方。同时读写的服务请按[切换与回滚指南](https://github.com/joker530-Y/moon-sketch/blob/main/MIGRATION.md)保留旧快照与事件偏移。
 
@@ -176,7 +176,7 @@ python3 tools/check_consumer.py --target wasm
 python3 tools/check_consumer.py --registry
 ```
 
-公共源模式分别运行已安装归档自带的示例和当前仓库的示例，核验七个包的接口。公共源版本由验证脚本独立锁定，可能与源码版本不同，请以日志中的实际版本为准。默认目标为 JS，可将 `--registry` 与 `--target wasm`、`--target wasm-gc` 或 `--target native` 组合使用。
+公共源模式分别运行已安装归档自带的示例和当前仓库的示例，核验七个包的接口。0.2.0 已通过四后端公共源安装、JS 网关和日志回放验证。脚本独立锁定公开版本及 SHA-256，具体版本见日志。默认目标为 JS，可将 `--registry` 与 `--target wasm`、`--target wasm-gc` 或 `--target native` 组合使用。
 
 默认模式用 `moon package` 创建 ZIP，在独立临时工作区解压并运行中英文 README 的完整示例。JS 验证还会启动仅监听本机的 HTTP 服务，发送 200 个请求，实测 5xx、慢请求、访客数、热门路由、P95 和 P99。使用 `--stdin` 可回放匿名化的 JSONL 日志。详见[网关输入格式与使用说明](https://github.com/joker530-Y/moon-sketch/blob/main/examples/gateway/README.md)。仓库中的开发命令、实验数据、脚本和业务示例不随库 ZIP 分发。
 
@@ -335,6 +335,7 @@ Events processed: 20000 (2 shards)
 - [x] **阶段 6**：百万级多分布实验、独立分位数复核、吞吐量与进程内存测量
 - [x] **阶段 7**：候选包独立消费验证、HTTP 网关集成和日志回放
 - [x] **阶段 8**：发布 Mooncakes 0.1.0，验证公共源安装、四后端消费示例与 HTTP 网关
+- [x] **阶段 9**：发布 0.2.0，复核历史快照、接口兼容性、归档内容和四后端消费，演练旧版回滚
 
 ---
 

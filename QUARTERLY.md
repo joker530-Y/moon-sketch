@@ -6,20 +6,26 @@
 
 **应用问题**　一个网关窗口内要统计访客、热门路由和延迟尾部。保存每条请求再排序会随流量增长。示例逐条更新 HLL、CMS 和 t-digest，保留精确请求数和错误数作为对照。成员过滤可单独用于去重预筛和可删除集合，涉及精确判断时仍要向权威数据源核实。
 
+## 十二月交付结果
+
+[0.2.0 发布源码](https://github.com/joker530-Y/moon-sketch/tree/fd1318fda8b6e6c06c0f1143312c55723a2d0669) 已于 2026-12-29 在 Mooncakes 公开发布。可在已有模块运行 `moon add joker530-Y/moon-sketch@0.2.0`。下载包与候选包逐字节一致，解压后四后端各通过 130 项测试。独立使用方通过公开 API 运行示例及网关。[发布证据与校验值](RELEASE.md) · [版本变化](CHANGELOG.md) · [迁移限制](MIGRATION.md)
+
 ## 最短复核路径
 
-在克隆的仓库根目录运行，环境见[贡献指南](CONTRIBUTING.md)。先验证公开包，再验证当前源码。公共源验证锁定 0.1.0，候选包为 0.2.0。详见[发版核对单](RELEASE.md)。
+在克隆的仓库根目录运行，环境见[贡献指南](CONTRIBUTING.md)。先验证公开包，再验证当前源码。请使用更新后的 main 运行公共源验证。发布提交中的验证脚本保留发布前的 0.1.0 基线。
 
 ```bash
 git rev-parse HEAD
 moon version --all
+moon view joker530-Y/moon-sketch@0.2.0
 python3 -B tools/check_consumer.py --registry --target js
+python3 -B tools/check_consumer.py --registry --stdin < examples/gateway/sample.jsonl
 moon run cmd/demo --target wasm
 moon test --target wasm
 python3 -B tools/check_consumer.py --target js
 ```
 
-两次消费检查都应匹配双语 README 的确定性输出。网关另发 200 个回环 HTTP 请求，预期 20 个 5xx、约 40 名访客、约 160 次 /catalog。延迟随运行环境变化。[回放格式与样例](examples/gateway/README.md) 可用于接入脱敏事件。这里验证的是模拟流量和集成路径，尚无第三方生产采用证据。
+消费检查应匹配双语 README 的确定性输出。JSONL 回放的四条记录中有一次 5xx 和一次超过 250 ms。默认网关测试另发 200 个回环 HTTP 请求，预期 20 个 5xx、约 40 名访客、约 160 次 /catalog。延迟随运行环境变化。[回放格式与样例](examples/gateway/README.md) 可用于接入脱敏事件。这里验证的是模拟流量和集成路径，尚无第三方生产采用证据。
 
 ## 申报目标与可核对结果
 
@@ -32,13 +38,13 @@ python3 -B tools/check_consumer.py --target js
 | 核对项 | 可检查的证据 |
 |---|---|
 | MoonBit 主体 | [模块清单](moon.mod)、[根包](moon.pkg)、[子包 API](README.md#api-速查)。Node.js 承担示例 HTTP I/O，Python 负责实验复核与消费检查 |
-| 公开仓库及提交 | [main 历史](https://github.com/joker530-Y/moon-sketch/commits/main/) 和[首发后增量](https://github.com/joker530-Y/moon-sketch/compare/446ff95...728a345) |
+| 公开仓库及提交 | [main 历史](https://github.com/joker530-Y/moon-sketch/commits/main/) 和[首发后增量](https://github.com/joker530-Y/moon-sketch/compare/446ff95...fd1318f) |
 | 结构及功能 | [哈希](hash/)、[Bloom](bloom/)、[Cuckoo](cuckoo/)、[HLL](hll/)、[CMS](cms/)、[分位数](tdigest/) 各有接口与实现。除 Cuckoo 外四种结构可合并 |
 | 安装与使用 | [中文示例](README.md#在自己的项目中使用)和[英文示例](README.en.md)提取到新模块编译执行 |
-| 持续集成 | [728a345 的远端记录](https://github.com/joker530-Y/moon-sketch/actions/runs/52480009691) 覆盖四后端检查、构建、测试、演示、基准及 ZIP 消费。[公共源记录](https://github.com/joker530-Y/moon-sketch/actions/runs/52480009783)另含 JS 回滚演练。上述记录均早于 0.2.0 候选提交 |
+| 持续集成 | [fd1318f 的远端记录](https://github.com/joker530-Y/moon-sketch/actions/runs/52481191076) 覆盖四后端检查、构建、测试、演示、基准及 ZIP 消费。[发布前兼容验证](https://github.com/joker530-Y/moon-sketch/actions/runs/52481191096)覆盖 0.1.0 和 JS 回滚演练。[公共源工作流](https://github.com/joker530-Y/moon-sketch/actions/workflows/registry.yml)已切换到 0.2.0 |
 | 可运行示例 | [双分片 Demo](cmd/demo/) 与 [HTTP 网关](examples/gateway/) |
 | 核心测试 | 上述提交每后端 130 项通过。见[参数边界](bounds_test.mbt)、[二进制](snapshot_test.mbt)、[JSON](json_test.mbt)和各子包测试 |
-| Mooncakes | [0.1.0 发布记录与归档摘要](RELEASE.md)，公开源码固定到 [446ff95](https://github.com/joker530-Y/moon-sketch/tree/446ff95) |
+| Mooncakes | [0.2.0 发布记录与归档摘要](RELEASE.md)，保留首发 0.1.0 的来源与回滚说明 |
 | 开源合规 | [Apache-2.0](LICENSE)、[算法与外部材料来源](REFERENCES.md)、[归档校验](tools/check_consumer.py) |
 
 ## 季度评审证据与局限
