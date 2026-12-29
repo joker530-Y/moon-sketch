@@ -41,6 +41,7 @@ pub fn hash_bytes(data : Bytes, seed~ : UInt64 = 0UL) -> UInt64 {
 
 ///|
 /// Deterministic seeded 64-bit hash for UTF-8 encoded strings.
+#cfg(not(target="js"))
 pub fn hash_string(s : String, seed~ : UInt64 = 0UL) -> UInt64 {
   // ASCII code units already have their UTF-8 byte values. Fall back to
   // the canonical encoder for non-ASCII, including surrogate pairs.

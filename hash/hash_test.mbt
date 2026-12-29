@@ -135,3 +135,21 @@ test "string hashing matches UTF-8 byte protocol for ASCII and Unicode" {
     assert_eq(@hash.hash_pair_string(s), @hash.hash_pair(data))
   }
 }
+
+///|
+test "ASCII carry propagation matches canonical bytes across lengths and row seeds" {
+  let mut s = ""
+  for i in 0..<256 {
+    s += if i % 2 == 0 { "z" } else { "\u007f" }
+    let b = @hash.encode_string(s)
+    for
+      seed in [
+        0UL,
+        0x6a09e667f3bcc908UL,
+        0x243f6a8885a308d3UL + i.to_uint64(),
+        0xffffffffffffffffUL,
+      ] {
+      assert_eq(@hash.hash_string(s, seed~), @hash.hash_bytes(b, seed~))
+    }
+  }
+}
