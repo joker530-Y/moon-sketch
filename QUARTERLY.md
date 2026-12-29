@@ -6,13 +6,24 @@
 
 **应用问题**　一个网关窗口内要统计访客、热门路由和延迟尾部。保存每条请求再排序会随流量增长。示例逐条更新 HLL、CMS 和 t-digest，保留精确请求数和错误数作为对照。成员过滤可单独用于去重预筛和可删除集合，涉及精确判断时仍要向权威数据源核实。
 
+## 三分钟复核
+
+| 时间 | 复核动作 | 可以判断什么 |
+|---|---|---|
+| 0–45 秒 | [逐条加入请求](https://joker530-y.github.io/moon-sketch/#gateway)，再回放全部 | 窗口同时更新访客、频次和延迟，四条只是交互样例 |
+| 45–90 秒 | [现场重算 P90](https://joker530-y.github.io/moon-sketch/#p90)，对照两峰位置 | 旧估计落在无样本区间。耗时含加载，不能当作性能基准 |
+| 90–135 秒 | 查看[公开行程回放](experiments/taxi/README.md)与[原始汇总](experiments/taxi/result.json) | 2,932,959 条有效行程，合并 P99 低 2.67 秒。有限路线域下精确计数表也有优势 |
+| 135–180 秒 | 对照[四库选型](experiments/peers/selection.md)、[隔离复测](experiments/isolated/README.md)和[迁移表](MIGRATION.md) | 选择依据、测量条件和升级风险 |
+
+[本地演示构建](site/README.md)会校验两个公开包。在线页面跟随 Pages 部署进度，复现当前检出版本请在本地运行。文档更新后的本地 ZIP 和已发布归档的 README 会不同，历史归档校验值以发布记录为准。
+
 ## 十二月交付结果
 
 [0.2.0 发布源码](https://github.com/joker530-Y/moon-sketch/tree/fd1318fda8b6e6c06c0f1143312c55723a2d0669) 已于 2026-12-29 在 Mooncakes 公开发布。可在已有模块运行 `moon add joker530-Y/moon-sketch@0.2.0`。下载包与候选包逐字节一致，解压后四后端各通过 130 项测试。独立使用方通过公开 API 运行示例及网关。[发布证据与校验值](RELEASE.md) · [版本变化](CHANGELOG.md) · [迁移限制](MIGRATION.md)
 
 ## [在线体验 · 无需安装](https://joker530-y.github.io/moon-sketch/)
 
-1. [网关回放](https://joker530-y.github.io/moon-sketch/#gateway)　点击「清空窗口」，再逐条加入四次请求。观察耗时恰好 250 ms 的请求不计入慢请求，最终 P99 为 308.2 ms。
+1. [网关回放](https://joker530-y.github.io/moon-sketch/#gateway)　从第一条开始点击「加入下一条」，也可清空后从头回放。观察耗时恰好 250 ms 的请求不计入慢请求，最终 P99 为 308.2 ms。
 2. [百万条双峰对照](https://joker530-y.github.io/moon-sketch/#p90)　点击「现场重算两版 P90」，两个发布版本分别处理同一百万条样本。该压力样本的精确 P90 为 10.8999991，0.1.0 估计为 465.26987，0.2.0 估计为 10.89978。
 3. [性能与限制](https://joker530-y.github.io/moon-sketch/#performance)　查看 324 个独立进程的历史测量结果，区分浏览器实算与已归档的吞吐量实验。
 
@@ -63,6 +74,8 @@ python3 -B tools/check_consumer.py --target js
 
 同轮百万 ASCII 键 JS 写入中，本库 HLL 为 8.617 百万次/秒，CMS 为 2.222，后者低于 Frequency 的 4.130 与 Kit 的 5.686。[原始数据](experiments/followup/keys.csv)仅支持对应参数和平台的比较。后续优先复核非 ASCII 键及 CMS 写入瓶颈。
 
-**后续复核**　[隔离实验](experiments/isolated/README.md)把三种频率拆到独立进程，324 个进程的查询和与逻辑载荷均匹配历史数据。相对 0.1.0 的一写一查 36 轮均胜。另有[真实 0.1.0 回滚演练](MIGRATION.md)及[接口检查](CONTRIBUTING.md#接口与迁移复核)。
+**隔离复核**　[隔离实验](experiments/isolated/README.md)把三种频率拆到独立进程，324 个进程的查询和与逻辑载荷均匹配历史数据。相对 0.1.0 的一写一查 36 轮均胜，配对中位数为 1.943×。性能结论优先采用这组结果，上述共享进程数据仅作开发记录。另有[真实 0.1.0 回滚演练](MIGRATION.md)及[接口检查](CONTRIBUTING.md#接口与迁移复核)。
+
+**可复查的回归案例**　权重接近 Double 上限时，按值排序后重新求和可能把有限总量舍入为无穷大，导致合法快照无法恢复。[先提交反例](https://github.com/joker530-Y/moon-sketch/commit/58672b5)，再[修复校验](https://github.com/joker530-Y/moon-sketch/commit/6c3c680)。校验时对接近上限的总量和各项同时减半，不改变写入值。[回归测试](tdigest/large_weight_test.mbt)覆盖六种排列、直接写入与合并、二进制与 JSON 恢复。可在仓库根目录运行 `moon test tdigest --target js --filter "*sorted weights*"`。
 
 **开发与验证**　项目使用 AI 辅助代码、测试、文档和结果整理。复核依据包括[独立 Python 参考计算](experiments/verify.py)、[同生态方法与参数](experiments/peers/README.md)、[复测命令](experiments/followup/README.md)与原始 CSV。评测由项目方执行，独立性指参考实现和隔离进程。复跑完整实验会改写结果文件，建议使用独立克隆。
