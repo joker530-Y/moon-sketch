@@ -1,5 +1,9 @@
 # moon-sketch
 
+**[在线体验 moon-sketch](https://joker530-y.github.io/moon-sketch/)**　·　[逐条回放网关请求](https://joker530-y.github.io/moon-sketch/#gateway)　·　[实算两版百万条 P90](https://joker530-y.github.io/moon-sketch/#p90)
+
+无需安装，直接在浏览器中运行。用左右方向键或页面底部按钮翻页。
+
 [季度验收](https://github.com/joker530-Y/moon-sketch/blob/main/QUARTERLY.md) · [贡献指南](https://github.com/joker530-Y/moon-sketch/blob/main/CONTRIBUTING.md) · [变更记录](https://github.com/joker530-Y/moon-sketch/blob/main/CHANGELOG.md) · [许可与来源](https://github.com/joker530-Y/moon-sketch/blob/main/REFERENCES.md) · [公共源验证](https://github.com/joker530-Y/moon-sketch/blob/main/.github/workflows/registry.yml)
 
 [Mooncakes 0.2.0](https://mooncakes.io/docs/joker530-Y/moon-sketch) · [English](./README.en.md) · [API 速查](#api-速查) · [精度与存储基准](#精度与存储基准) · [Apache-2.0](./LICENSE)

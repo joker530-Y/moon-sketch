@@ -10,6 +10,12 @@
 
 [0.2.0 发布源码](https://github.com/joker530-Y/moon-sketch/tree/fd1318fda8b6e6c06c0f1143312c55723a2d0669) 已于 2026-12-29 在 Mooncakes 公开发布。可在已有模块运行 `moon add joker530-Y/moon-sketch@0.2.0`。下载包与候选包逐字节一致，解压后四后端各通过 130 项测试。独立使用方通过公开 API 运行示例及网关。[发布证据与校验值](RELEASE.md) · [版本变化](CHANGELOG.md) · [迁移限制](MIGRATION.md)
 
+## [在线体验 · 无需安装](https://joker530-y.github.io/moon-sketch/)
+
+1. [网关回放](https://joker530-y.github.io/moon-sketch/#gateway)　点击「清空窗口」，再逐条加入四次请求。观察耗时恰好 250 ms 的请求不计入慢请求，最终 P99 为 308.2 ms。
+2. [百万条双峰对照](https://joker530-y.github.io/moon-sketch/#p90)　点击「现场重算两版 P90」，两个发布版本分别处理同一百万条样本。该压力样本的精确 P90 为 10.8999991，0.1.0 估计为 465.26987，0.2.0 估计为 10.89978。
+3. [性能与限制](https://joker530-y.github.io/moon-sketch/#performance)　查看 324 个独立进程的历史测量结果，区分浏览器实算与已归档的吞吐量实验。
+
 ## 最短复核路径
 
 在克隆的仓库根目录运行，环境见[贡献指南](CONTRIBUTING.md)。先验证公开包，再验证当前源码。请使用更新后的 main 运行公共源验证。发布提交中的验证脚本保留发布前的 0.1.0 基线。

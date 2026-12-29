@@ -1,5 +1,9 @@
 # moon-sketch
 
+**[Live demo in Chinese](https://joker530-y.github.io/moon-sketch/)** · [Replay gateway requests](https://joker530-y.github.io/moon-sketch/#gateway) · [Compare P90 over one million samples](https://joker530-y.github.io/moon-sketch/#p90)
+
+Runs in your browser without installation. Use the arrow keys or the buttons at the bottom to navigate.
+
 [Review evidence](https://github.com/joker530-Y/moon-sketch/blob/main/QUARTERLY.md) · [Contributing](https://github.com/joker530-Y/moon-sketch/blob/main/CONTRIBUTING.md) · [Changes](https://github.com/joker530-Y/moon-sketch/blob/main/CHANGELOG.md) · [Sources and licensing](https://github.com/joker530-Y/moon-sketch/blob/main/REFERENCES.md) · [Registry checks](https://github.com/joker530-Y/moon-sketch/blob/main/.github/workflows/registry.yml)
 
 [Mooncakes 0.2.0](https://mooncakes.io/docs/joker530-Y/moon-sketch) · [中文](./README.md) · [CI](https://github.com/joker530-Y/moon-sketch/actions/workflows/ci.yml) · [Apache-2.0](./LICENSE)
