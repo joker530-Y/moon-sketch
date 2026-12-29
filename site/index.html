@@ -401,6 +401,9 @@
           个极端值放大了旧版识别间隙的尺度。
         </p>
         <div style="margin: 28px 0 17px">
+          <div class="peaks" aria-label="双峰示意图，旧版估计落在没有样本的区间">
+            <span>新版 ≈ 10.90</span><span>旧版 ≈ 465.27</span><span>第二峰</span>
+          </div>
           <svg width="1128" height="140" viewBox="0 0 1128 140">
             <path d="M24 100 H1100" stroke="#92a7aa" stroke-width="2" />
             <rect x="34" y="29" width="12" height="71" fill="#087568" />
@@ -434,11 +437,11 @@
           </article>
           <article style="width: 32%">
             <span class="label">0.1.0</span>
-            <p><strong id="old" style="color: #b1482c">465.26987</strong></p>
+            <p><strong id="old" style="color: #b1482c">—</strong></p>
           </article>
           <article style="width: 32%">
             <span class="label">0.2.0</span>
-            <p><strong id="fresh" style="color: #057666">10.89978</strong></p>
+            <p><strong id="fresh" style="color: #057666">—</strong></p>
           </article>
         </div>
         <p class="note">
@@ -447,7 +450,7 @@
         <p style="margin-top: 18px">
           <button id="run">现场重算两版 P90</button>
           <small id="msg" role="status" class="live"
-            >　浏览器本地运行两个 Mooncakes 发布包，每版写入一百万条。</small
+            >　图为历史结果。点击后在本机实算，每版一百万条。</small
           >
         </p>
       </section>

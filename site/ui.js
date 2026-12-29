@@ -69,7 +69,7 @@ for (let i = 0; i < 25; i++) {
     (144 + i * 5) +
     '"/>';
 }
-let k = 4;
+let k = 1;
 function show(n) {
   k = n;
   const w = g.new_window();
@@ -107,22 +107,40 @@ function show(n) {
 $("step").onclick = () => show(k + 1);
 $("reset").onclick = () => show(0);
 $("all").onclick = () => show(4);
-show(4);
+show(k);
 $("run").onclick = () => {
   $("run").disabled = true;
-  $("msg").textContent = "　正在计算两组百万条样本…";
-  const worker = new Worker(new URL("./worker.mjs", import.meta.url), {
-    type: "module",
-  });
+  $("old").textContent = $("fresh").textContent = "…";
+  $("msg").textContent = "正在加载两个发布包…";
+  const start = performance.now();
+  let worker;
   function done(message) {
+    worker?.terminate();
     $("msg").textContent = message;
     $("run").disabled = false;
-    worker.terminate();
   }
-  worker.onmessage = ({ data }) => {
-    $("old").textContent = data[0];
-    $("fresh").textContent = data[1];
-    done("　两版实算完成，各 1,000,000 条。");
-  };
-  worker.onerror = () => done("　计算失败，当前显示参考值。请检查网络并重试。");
+  function fail() {
+    $("old").textContent = $("fresh").textContent = "—";
+    done("计算失败，请检查网络后重试。图中为历史结果。");
+  }
+  try {
+    worker = new Worker(new URL("./worker.mjs", import.meta.url), {
+      type: "module",
+    });
+    worker.onmessage = ({ data }) => {
+      if (data.count) {
+        $("msg").textContent = "已写入 " + data.count / 10000 + " / 200 万条";
+        return;
+      }
+      const [old, fresh] = data.values;
+      $("old").textContent = old;
+      $("fresh").textContent = fresh;
+      const error = (v) => Math.abs(Number(v) - 10.8999991).toFixed(5);
+      const ms = Math.round(performance.now() - start);
+      done(`两版各 100 万条，共 ${ms} ms（含加载） · 绝对误差约 ${error(old)} → ${error(fresh)}`);
+    };
+    worker.onerror = worker.onmessageerror = fail;
+  } catch {
+    fail();
+  }
 };

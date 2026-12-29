@@ -1,3 +1,4 @@
+.peaks { display: none; }
 @media screen and (max-width: 940px) {
   body {
     height: auto;
@@ -76,6 +77,27 @@
     section:nth-of-type(4) svg {
       display: none;
     }
+    .peaks {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 2px solid #92a7aa;
+      font-size: 14px;
+      color: #087568;
+    }
+    .peaks span::after {
+      content: "";
+      display: block;
+      height: 46px;
+      width: 10px;
+      margin: 6px auto 0;
+      background: currentColor;
+    }
+    .peaks span:nth-child(2) { color: #ae4029; }
+    .peaks span:nth-child(2)::after {
+      width: 0;
+      border-left: 2px dashed;
+    }
+    .peaks span:last-child::after { height: 18px; margin-top: 34px; }
     h2 {
       text-wrap: balance;
     }

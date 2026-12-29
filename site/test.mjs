@@ -12,8 +12,10 @@ assert.deepEqual(
   [v.requests, v.serverErrors, v.over250ms, v.p95Ms, v.p99Ms],
   [4, 1, 1, 301, 308.2],
 );
-assert.deepEqual((await load("compare.mjs")).compare(), [
+const counts = [];
+assert.deepEqual((await load("compare.mjs")).compare((n) => counts.push(n)), [
   "465.26987",
   "10.89978",
 ]);
+assert.deepEqual(counts, Array.from({ length: 20 }, (_, i) => (i + 1) * 100000));
 console.log("Gateway replay and both million-sample P90 estimates passed");

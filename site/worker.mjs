@@ -1,2 +1,3 @@
 import { compare } from "./compare.mjs";
-self.postMessage(compare());
+const values = compare((count) => self.postMessage({ count }));
+self.postMessage({ values });
